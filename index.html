@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Běžecký deník</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#141414,#f1f1ef);--mut:light-dark(#5b5f66,#a4a8ae);--line:light-dark(#e4e4e0,#2d2d2d);--card:light-dark(#f4f4f1,#1c1c1c);--track:light-dark(#c03a21,#9e301b);--z1:#9aa5b1;--z2:#2f86d6;--z3:#3ea457;--z4:#ee9a12;--z5:#df3b28;--long:#7b5bc9;--ok:light-dark(#1f7a3a,#5fcf7f);--warn:light-dark(#9a5b00,#f5b544);--bad:light-dark(#b3261e,#ff8a7f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-within{outline:2px solid var(--z2);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--track);color:#fff;padding:16px 0 18px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:end}
+.hero h1{font-size:20px;letter-spacing:.02em;opacity:.9;font-weight:600}
+.big{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:clamp(38px,9vw,64px);line-height:.95}
+.big small{font-size:.42em;font-weight:600;opacity:.85}
+.hero p{margin:4px 0 0;opacity:.92}
+.hero button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5);margin-top:10px;min-height:40px}
+.hk{text-align:right}
+#status{font-size:14px;opacity:.9;margin-top:6px}
+@media(max-width:560px){.hero .wrap{grid-template-columns:minmax(0,1fr) auto;gap:12px}.hero .hk p{font-size:14px}.hero h1{font-size:17px}}
+</style>
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Běžecký deník</h1>
+      <div class="big" id="cd">–</div>
+      <p id="race">Nastav si závod a datum.</p>
+      <button id="raceBtn" type="button">Upravit závod</button> <button id="syncBtn" type="button">Synchronizace</button>
+      <div id="status">Načítám data…</div>
+    </div>
+    <div class="hk">
+      <p>Tento týden</p>
+      <div class="big" id="heroKm">0 <small>km</small></div>
+      <p id="heroPlan">z plánu 0 km</p>
+    </div>
+  </div>
+</header>
+
+<style>
+.wk{padding:22px 0 8px}
+.nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.nav h2{font-size:30px;flex:1 1 200px}
+.nav button{padding:0 14px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{background:var(--card);border-radius:14px;padding:16px}
+.card h3{font-size:17px;font-weight:600;color:var(--mut);font-family:Barlow,sans-serif}
+.num{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:40px;line-height:1.05}
+.num small{font-size:20px;color:var(--mut);font-weight:600}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;display:flex;margin-top:10px;position:relative}
+.bar i{display:block;height:100%}
+.mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.zones{grid-column:1/-1}
+.zrow{display:grid;grid-template-columns:44px minmax(0,1fr) 92px 52px;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.zrow b{font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.zrow .t{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.zrow .t i{display:block;height:100%}
+.zrow span{text-align:right;font-variant-numeric:tabular-nums}
+.alert{border-radius:12px;padding:12px 14px;margin:12px 0 0;border-left:5px solid;background:var(--card)}
+.alert.ok{border-color:var(--ok)}.alert.warn{border-color:var(--warn)}.alert.bad{border-color:var(--bad)}
+.alert strong{display:block}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.c8020{grid-column:1/-1}}
+</style>
+<section class="wk wrap">
+  <div class="nav">
+    <h2 id="wkLabel">Týden</h2>
+    <button id="prev" type="button" aria-label="Předchozí týden">‹</button>
+    <button id="today" type="button">Dnes</button>
+    <button id="next" type="button" aria-label="Další týden">›</button>
+  </div>
+  <div class="runs">
+    <div class="rh"><h2>Tréninky týdne</h2><button class="add" id="addBtn" type="button" disabled>+ Přidat trénink</button></div>
+    <div id="runList"></div>
+  </div>
+  <h2 class="sh">Vyhodnocení týdne</h2>
+  <div class="grid">
+    <div class="card"><h3>Objem</h3><div class="num" id="sKm">0 <small>km</small></div><div class="bar"><i id="sKmBar" style="background:var(--track);width:0"></i></div><div class="mut" id="sKmTxt">&nbsp;</div></div>
+    <div class="card"><h3>Čas v pohybu</h3><div class="num" id="sMin">0 <small>min</small></div><div class="mut" id="sRuns">&nbsp;</div></div>
+    <div class="card c8020"><h3>Intenzita 80/20</h3><div class="num" id="s8020">– <small>Z1–2 / Z3–5</small></div><div class="bar" id="b8020"><i style="background:var(--z2);width:0"></i><i style="background:var(--z5);width:0"></i><span class="mark" style="left:80%"></span></div><div class="mut">Čára = cíl 80 % v nízké intenzitě</div></div>
+    <div class="card zones"><h3>Minuty v zónách</h3><div id="zList"></div><div id="alerts"></div></div>
+  </div>
+</section>
+
+<style>
+.runs{padding:0 0 8px}
+.sh{font-size:26px;margin:18px 0 12px}
+.rh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.rh h2{font-size:26px}
+.add{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.add:disabled{opacity:.4;cursor:default}
+.run{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;width:100%;text-align:left;padding:14px;border-radius:14px;margin-bottom:10px;background:var(--bg);font-weight:400;min-height:auto}
+.run:hover{border-color:var(--mut)}
+.run.done{background:var(--card)}
+.day{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:22px;line-height:1}
+.day small{display:block;font-size:14px;color:var(--mut);font-weight:600}
+.day.today{color:var(--track)}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:20px;color:#fff;margin-right:6px}
+.pt{margin:6px 0 4px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:14px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 14px}
+.meta b{color:var(--ink);font-weight:600}
+.mz{height:6px;border-radius:3px;display:flex;overflow:hidden;margin-top:8px;background:var(--line)}
+.mz i{display:block;height:100%}
+.pain{color:var(--bad);font-size:14px;font-weight:600;margin-top:4px}
+.empty{padding:22px;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--mut)}
+</style>
+
+<style>
+.trend{padding:24px 0 40px;margin-top:16px;border-top:8px solid var(--track)}
+.trend h2{font-size:30px;margin-bottom:12px}
+.kf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.chart{display:grid;gap:5px;height:170px;align-items:end}
+.col{position:relative;height:100%;cursor:pointer;border-radius:6px 6px 0 0}
+.col i{position:absolute;left:0;right:0;bottom:0;border-radius:5px 5px 0 0}
+.col .g{background:var(--line)}
+.col .d{background:var(--track);left:22%;right:22%}
+.col.sel{outline:2px solid var(--ink);outline-offset:2px}
+.lab{display:grid;gap:5px;font-size:12px;text-align:center;color:var(--mut);margin-top:6px;font-variant-numeric:tabular-nums}
+.lab.hp b{font-weight:600}
+.leg{font-size:14px;color:var(--mut);margin-top:10px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+@media(max-width:560px){.kf{grid-template-columns:1fr}.lab{font-size:11px}}
+</style>
+<section class="trend">
+  <div class="wrap">
+    <h2>Vývoj po týdnech</h2>
+    <div class="kf">
+      <div class="card"><h3>Ø objem, poslední 4 týdny</h3><div class="num" id="kAvg">0 <small>km/týden</small></div></div>
+      <div class="card"><h3>Z3–5, poslední 4 týdny</h3><div class="num" id="kHi">– <small>%</small></div></div>
+      <div class="card"><h3>Celkem naběháno</h3><div class="num" id="kTot">0 <small>km</small></div></div>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div class="lab" id="labW"></div>
+    <div class="lab hp" id="labH"></div>
+    <div class="leg"><span><i class="sw" style="background:var(--line)"></i>plán km</span><span><i class="sw" style="background:var(--track)"></i>odběhnuto km</span><span>Spodní řádek: podíl Z3–5 (cíl ≤ 20 %)</span><span>Klepnutím na týden ho otevřeš.</span></div>
+  </div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:10;overflow-y:auto;padding:24px 12px}
+.ov.on{display:flex}
+.sheet{background:var(--bg);border-radius:18px;width:100%;max-width:620px;padding:20px}
+.sheet h2{font-size:28px;margin-bottom:12px}
+.sheet h3{font-size:19px;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+.f{display:block;margin-bottom:10px;font-size:14px;font-weight:600;color:var(--mut)}
+.f input,.f textarea{display:block;width:100%;margin-top:4px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px;background:var(--bg);font-weight:400;color:var(--ink)}
+.f textarea{min-height:76px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.five .f{text-align:center}
+.five input{text-align:center;padding:9px 4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.seg label{flex:1 1 110px;min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{font-size:14px;color:var(--mut);margin:-2px 0 8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.acts .pri{background:var(--track);color:#fff;border-color:var(--track);flex:1}
+.del{color:var(--bad)}
+.err{color:var(--bad);font-weight:600;margin-top:8px}
+@media(max-width:480px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sheet{padding:16px}}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <form class="sheet" id="ed" novalidate>
+    <h2 id="edTitle">Trénink</h2>
+    <label class="f">Datum<input type="date" id="fDate" required></label>
+    <div class="seg" id="fType">
+      <label><input type="radio" name="type" value="easy" checked>Easy run</label>
+      <label><input type="radio" name="type" value="tempo">Tempo</label>
+      <label><input type="radio" name="type" value="int">Intervaly</label>
+      <label><input type="radio" name="type" value="long">Long run</label>
+    </div>
+    <label class="f">Zadání z plánu (Kiprun Pacer)<textarea id="fPlan" placeholder="např. 10 min rozklus, 5× 3 min v 4:20/km, 2 min klus, 10 min vyklus"></textarea></label>
+    <div class="two">
+      <label class="f">Plán km<input id="fPKm" inputmode="decimal" placeholder="8,5"></label>
+      <label class="f">Plán min<input id="fPMin" inputmode="decimal" placeholder="50"></label>
+    </div>
+    <h3>Skutečnost</h3>
+    <div class="two">
+      <label class="f">Km<input id="fKm" inputmode="decimal" placeholder="8,6"></label>
+      <label class="f">Čas (min nebo h:mm:ss)<input id="fMin" inputmode="decimal" placeholder="51:20"></label>
+      <label class="f">Prům. tep<input id="fHr" inputmode="numeric" placeholder="148"></label>
+    </div>
+    <p class="hint" id="pace">&nbsp;</p>
+    <div class="five">
+      <label class="f">Z1<input id="z0" inputmode="decimal"></label>
+      <label class="f">Z2<input id="z1" inputmode="decimal"></label>
+      <label class="f">Z3<input id="z2" inputmode="decimal"></label>
+      <label class="f">Z4<input id="z3" inputmode="decimal"></label>
+      <label class="f">Z5<input id="z4" inputmode="decimal"></label>
+    </div>
+    <p class="hint" id="zsum">Minuty v zónách, klidně i jako 12:30.</p>
+    <label class="f">Pocity z tréninku<textarea id="fFeel" placeholder="Jak to šlo, jak těžké to bylo, jak ses cítil…"></textarea></label>
+    <label class="f">Bolest nebo něco, co nesedí<input id="fPain" placeholder="např. levé lýtko na konci"></label>
+    <div class="err" id="edErr"></div>
+    <div class="acts">
+      <button class="pri" type="submit" id="saveBtn">Uložit</button>
+      <button type="button" id="closeBtn">Zavřít</button>
+      <button type="button" class="del" id="delBtn">Smazat</button>
+    </div>
+  </form>
+</div>
+
+<div class="ov" id="ovS" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <form class="sheet" id="sf" novalidate>
+    <h2 id="sTitle">Synchronizace přes GitHub</h2>
+    <p class="hint">Data se ukládají do tvého soukromého gistu na GitHubu, takže je uvidíš na mobilu i na počítači. Na každém zařízení stačí jednou vložit přístupový token.</p>
+    <p class="hint">Token vytvoříš na <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Bezecky%20denik" target="_blank" rel="noopener">github.com/settings/tokens</a> (Classic token, zaškrtni jen „gist“, platnost dle sebe).</p>
+    <label class="f">Přístupový token<input id="sTok" type="password" autocomplete="off" placeholder="ghp_…"></label>
+    <p class="hint" id="sInfo"></p>
+    <div class="err" id="sErr"></div>
+    <div class="acts"><button class="pri" type="submit" id="sSave">Připojit</button><button type="button" id="sOff">Odpojit</button><button type="button" id="sClose">Zavřít</button></div>
+    <h3>Záloha</h3>
+    <div class="acts" style="margin-top:0"><button type="button" id="expBtn">Stáhnout zálohu (JSON)</button><label class="f" style="margin:0"><span class="hint">Nahrát zálohu</span><input type="file" id="impFile" accept="application/json,.json"></label></div>
+  </form>
+</div>
+
+<div class="ov" id="ovR" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+  <form class="sheet" id="rf" novalidate>
+    <h2 id="rTitle">Cílový závod</h2>
+    <label class="f">Název závodu<input id="rName" placeholder="např. Pražský půlmaraton"></label>
+    <div class="two">
+      <label class="f">Datum<input type="date" id="rDate"></label>
+      <label class="f">Cíl<input id="rGoal" placeholder="např. pod 1:45"></label>
+    </div>
+    <div class="err" id="rErr"></div>
+    <div class="acts"><button class="pri" type="submit">Uložit</button><button type="button" id="rClose">Zavřít</button></div>
+  </form>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const ZC = ['var(--z1)','var(--z2)','var(--z3)','var(--z4)','var(--z5)'];
+const TYPES = {easy:['Easy run','var(--z2)'],tempo:['Tempo','var(--z4)'],int:['Intervaly','var(--z5)'],long:['Long run','var(--long)']};
+const DN = ['Po','Út','St','Čt','Pá','So','Ne'];
+const S = {runs:new Map(), set:{}, loaded:true, editing:null};
+
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const addD = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const mon = d => { const x = new Date(d.getFullYear(),d.getMonth(),d.getDate()); return addD(x, -((x.getDay()+6)%7)); };
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (n,d=1) => (n||0).toLocaleString('cs-CZ',{maximumFractionDigits:d});
+const num = v => { v = String(v ?? '').trim().replace(',','.'); if(!v) return null; const n = parseFloat(v); return isFinite(n) ? n : null; };
+const dur = v => { v = String(v ?? '').trim().replace(',','.'); if(!v) return null; if(v.includes(':')){ const p = v.split(':').map(Number); if(p.some(isNaN)) return null; return p.length===3 ? p[0]*60+p[1]+p[2]/60 : p[0]+p[1]/60; } return num(v); };
+const fdur = m => { if(m==null) return ''; const s = Math.round(m*60), h = Math.floor(s/3600), mm = Math.floor(s%3600/60), ss = s%60; return h ? h+':'+pad(mm)+':'+pad(ss) : mm+':'+pad(ss); };
+const fmin = m => { m = Math.round(m||0); return m>=60 ? Math.floor(m/60)+' h '+(m%60)+' min' : m+' min'; };
+const pace = (min,km) => (min>0 && km>0) ? fdur(min/km)+'/km' : '';
+const zsum = r => (r.z||[]).reduce((a,b)=>a+(b||0),0);
+const isDone = r => (r.actualKm>0)||(r.actualMin>0)||zsum(r)>0;
+const todayS = () => ymd(new Date());
+let week = mon(new Date());
+
+function stats(list){
+  const s = {plan:0,done:0,min:0,z:[0,0,0,0,0],n:list.length,nd:0,planToDate:0};
+  const t = todayS();
+  for(const r of list){
+    s.plan += r.plannedKm||0;
+    if(r.date<=t) s.planToDate += r.plannedKm||0;
+    if(isDone(r)){ s.nd++; s.done += r.actualKm||0; s.min += r.actualMin||0; (r.z||[]).forEach((v,i)=>s.z[i]+=v||0); }
+  }
+  s.zt = s.z.reduce((a,b)=>a+b,0); s.low = s.z[0]+s.z[1]; s.high = s.zt-s.low;
+  s.hp = s.zt ? s.high/s.zt*100 : null;
+  return s;
+}
+function runsIn(ws){ const a = ymd(ws), b = ymd(addD(ws,6)); return [...S.runs.values()].filter(r=>r.date>=a && r.date<=b).sort((x,y)=>x.date.localeCompare(y.date)||(x.created||0)-(y.created||0)); }
+const wkLabel = ws => { const we = addD(ws,6); return ws.getDate()+'. '+(ws.getMonth()!==we.getMonth()?(ws.getMonth()+1)+'. ':'')+'– '+we.getDate()+'. '+(we.getMonth()+1)+'. '+we.getFullYear(); };
+
+function renderHero(){
+  const st = S.set, cd = $('#cd'), race = $('#race');
+  if(st.raceDate){
+    const days = Math.round((pd(st.raceDate) - pd(todayS()))/864e5);
+    cd.innerHTML = days>0 ? days+' <small>dní do závodu</small>' : days===0 ? 'Dnes <small>je závod</small>' : 'Po <small>závodě</small>';
+    const d = pd(st.raceDate);
+    race.textContent = (st.raceName||'Závod')+' · '+d.getDate()+'. '+(d.getMonth()+1)+'. '+d.getFullYear()+(days>0?' · '+nf(days/7,1)+' týdne':'')+(st.raceGoal?' · cíl '+st.raceGoal:'');
+  } else { cd.innerHTML = '– <small>dní do závodu</small>'; race.textContent = 'Nastav si závod a datum.'; }
+  const s = stats(runsIn(mon(new Date())));
+  $('#heroKm').innerHTML = nf(s.done)+' <small>km</small>';
+  $('#heroPlan').textContent = 'z plánu '+nf(s.plan)+' km';
+}
+
+function renderWeek(){
+  const list = runsIn(week), s = stats(list), cur = ymd(week)===ymd(mon(new Date()));
+  $('#wkLabel').textContent = (cur?'Tento týden · ':'')+wkLabel(week);
+  $('#sKm').innerHTML = nf(s.done)+' <small>/ '+nf(s.plan)+' km</small>';
+  $('#sKmBar').style.width = (s.plan ? Math.min(100,s.done/s.plan*100) : 0)+'%';
+  $('#sKmTxt').textContent = s.plan ? 'Splněno '+Math.round(s.done/s.plan*100)+' % plánu' : 'Plán zatím prázdný';
+  $('#sMin').innerHTML = esc(fmin(s.min)).replace(/(h|min)/g,'<small>$1</small>');
+  $('#sRuns').textContent = s.nd+' z '+s.n+' tréninků odběhnuto';
+  const b = $('#b8020').children;
+  if(s.hp==null){ $('#s8020').innerHTML = '– <small>Z1–2 / Z3–5</small>'; b[0].style.width = b[1].style.width = '0'; }
+  else { $('#s8020').innerHTML = Math.round(100-s.hp)+' / '+Math.round(s.hp)+' <small>%</small>'; b[0].style.width = (100-s.hp)+'%'; b[1].style.width = s.hp+'%'; }
+  $('#zList').innerHTML = s.z.map((m,i)=>{ const p = s.zt ? m/s.zt*100 : 0; return '<div class="zrow"><b style="color:'+ZC[i]+'">Z'+(i+1)+'</b><div class="t"><i style="width:'+p+'%;background:'+ZC[i]+'"></i></div><span>'+fmin(m)+'</span><span>'+Math.round(p)+' %</span></div>'; }).join('');
+  $('#alerts').innerHTML = alerts(s, list, cur);
+  const t = todayS();
+  $('#runList').innerHTML = list.length ? list.map(r=>{
+    const d = pd(r.date), ty = TYPES[r.type]||TYPES.easy, dn = isDone(r), zt = zsum(r);
+    const plan = [r.plannedKm?'plán <b>'+nf(r.plannedKm)+' km</b>':'', r.plannedMin?'<b>'+esc(fdur(r.plannedMin))+'</b> min':''].filter(Boolean).join(' · ');
+    const act = dn ? [r.actualKm?'<b>'+nf(r.actualKm,2)+' km</b>':'', r.actualMin?'<b>'+esc(fdur(r.actualMin))+'</b>':'', pace(r.actualMin,r.actualKm), r.avgHr?r.avgHr+' tep':''].filter(Boolean).join(' · ') : '';
+    return '<button type="button" class="run'+(dn?' done':'')+'" data-id="'+esc(r.id)+'"><div class="day'+(r.date===t?' today':'')+'">'+DN[(d.getDay()+6)%7]+'<small>'+d.getDate()+'. '+(d.getMonth()+1)+'.</small></div><div>'
+      +'<span class="pill" style="background:'+ty[1]+'">'+ty[0]+'</span>'+(dn?'<span class="mut" style="font-size:14px;font-weight:600">Odběhnuto</span>':'<span class="mut" style="font-size:14px">Naplánováno</span>')
+      +(r.plannedText?'<div class="pt">'+esc(r.plannedText)+'</div>':'')
+      +'<div class="meta">'+(plan?'<span>'+plan+'</span>':'')+(act?'<span>'+act+'</span>':'')+'</div>'
+      +(zt?'<div class="mz">'+(r.z||[]).map((v,i)=>'<i style="width:'+((v||0)/zt*100)+'%;background:'+ZC[i]+'"></i>').join('')+'</div>':'')
+      +(r.pain?'<div class="pain">Bolest: '+esc(r.pain)+'</div>':'')
+      +'</div></button>';
+  }).join('') : '<div class="empty">V tomto týdnu zatím nejsou žádné tréninky. Přidej je z plánu Kiprun Pacer.</div>';
+}
+
+function alerts(s, list, cur){
+  const out = [], t = todayS();
+  if(s.hp!=null && s.zt>=20){
+    const need = Math.max(0, Math.round(4*s.high - s.low));
+    const left = list.filter(r=>!isDone(r) && r.date>=t && (r.type==='tempo'||r.type==='int'));
+    const leftTxt = left.length ? ' Ještě tě čeká '+left.map(r=>(TYPES[r.type][0]).toLowerCase()+' ('+DN[(pd(r.date).getDay()+6)%7]+')').join(', ')+': zvaž zkrácení intenzivní části nebo ho změň na easy run.' : '';
+    if(s.hp>25) out.push(['bad','Intenzita výrazně nad plánem: '+Math.round(s.hp)+' % v Z3–Z5 (cíl 20 %).', (cur?'Zbylé tréninky týdne běž opravdu volně v Z1–Z2. Na návrat k 80/20 chybí asi '+need+' min nízké intenzity.'+leftTxt:'Tento týden skončil s příliš vysokou intenzitou. Příští týden hlídej klidné běhy.')]);
+    else if(s.hp>20) out.push(['warn','Lehce nad 20 %: '+Math.round(s.hp)+' % v Z3–Z5.', cur?'Easy běhy drž dole v Z2. Na 80/20 chybí asi '+need+' min nízké intenzity.':'Mírně intenzivnější týden.']);
+    else out.push(['ok','Intenzita v pořádku: '+Math.round(100-s.hp)+' / '+Math.round(s.hp)+'.', 'Držíš pravidlo 80/20.']);
+  }
+  if(s.plan>0){
+    const past = ymd(addD(week,6)) < t;
+    if(past){ const p = s.done/s.plan*100; if(p<85) out.push(['warn','Objem splněn na '+Math.round(p)+' %.','Odběhnuto '+nf(s.done)+' z '+nf(s.plan)+' km.']); else if(p>115) out.push(['warn','Objem překročen: '+Math.round(p)+' % plánu.','Pozor na přetížení.']); }
+    else if(cur && s.planToDate>0 && s.done < s.planToDate*0.85) out.push(['warn','Mírně za plánem.','Do dneška bylo v plánu '+nf(s.planToDate)+' km, odběhnuto '+nf(s.done)+' km.']);
+  }
+  return out.map(a=>'<div class="alert '+a[0]+'"><strong>'+esc(a[1])+'</strong>'+esc(a[2])+'</div>').join('');
+}
+
+function renderTrend(){
+  const end = mon(new Date()) > week ? mon(new Date()) : week;
+  const ws = []; for(let i=11;i>=0;i--) ws.push(addD(end,-7*i));
+  const st = ws.map(w=>({w, s:stats(runsIn(w))}));
+  const mx = Math.max(10, ...st.map(x=>Math.max(x.s.plan,x.s.done)));
+  const cols = 'repeat('+ws.length+',minmax(0,1fr))';
+  ['#chart','#labW','#labH'].forEach(q=>$(q).style.gridTemplateColumns = cols);
+  $('#chart').innerHTML = st.map(x=>'<div class="col'+(ymd(x.w)===ymd(week)?' sel':'')+'" data-w="'+ymd(x.w)+'" title="'+nf(x.s.done)+' / '+nf(x.s.plan)+' km"><i class="g" style="height:'+(x.s.plan/mx*100)+'%"></i><i class="d" style="height:'+(x.s.done/mx*100)+'%"></i></div>').join('');
+  $('#labW').innerHTML = st.map(x=>'<span>'+x.w.getDate()+'.'+(x.w.getMonth()+1)+'.<br><b style="color:var(--ink)">'+Math.round(x.s.done)+'</b></span>').join('');
+  $('#labH').innerHTML = st.map(x=>{ const h = x.s.hp; const c = h==null?'var(--mut)':h>25?'var(--bad)':h>20?'var(--warn)':'var(--ok)'; return '<b style="color:'+c+'">'+(h==null?'–':Math.round(h)+'%')+'</b>'; }).join('');
+  const last4 = []; const cw = mon(new Date()); for(let i=0;i<4;i++) last4.push(stats(runsIn(addD(cw,-7*i))));
+  const done4 = last4.reduce((a,s)=>a+s.done,0), zt4 = last4.reduce((a,s)=>a+s.zt,0), hi4 = last4.reduce((a,s)=>a+s.high,0);
+  $('#kAvg').innerHTML = nf(done4/4)+' <small>km/týden</small>';
+  $('#kHi').innerHTML = (zt4?Math.round(hi4/zt4*100):'–')+' <small>%</small>';
+  $('#kTot').innerHTML = nf([...S.runs.values()].reduce((a,r)=>a+(isDone(r)?r.actualKm||0:0),0),0)+' <small>km</small>';
+}
+
+function render(){ renderHero(); renderWeek(); renderTrend(); }
+const setStatus = t => $('#status').textContent = t;
+
+/* --- editor --- */
+const F = {date:$('#fDate'),plan:$('#fPlan'),pkm:$('#fPKm'),pmin:$('#fPMin'),km:$('#fKm'),min:$('#fMin'),hr:$('#fHr'),feel:$('#fFeel'),pain:$('#fPain')};
+const Z = [0,1,2,3,4].map(i=>$('#z'+i));
+function openEd(r){
+  S.editing = r ? r.id : null;
+  $('#edTitle').textContent = r ? 'Trénink' : 'Nový trénink';
+  if(!r){
+    const t = todayS(), a = ymd(week), b = ymd(addD(week,6));
+    const used = new Set(runsIn(week).map(x=>x.date));
+    let d = (t>=a && t<=b) ? t : a;
+    for(let i=0;i<7 && used.has(d);i++){ const n = addD(pd(d),1); if(ymd(n)>b) break; d = ymd(n); }
+    r = {date:d,type:'easy'};
+  }
+  F.date.value = r.date; document.querySelector('input[name=type][value='+(TYPES[r.type]?r.type:'easy')+']').checked = true;
+  F.plan.value = r.plannedText||''; F.pkm.value = r.plannedKm ?? ''; F.pmin.value = r.plannedMin!=null ? fdur(r.plannedMin) : '';
+  F.km.value = r.actualKm ?? ''; F.min.value = r.actualMin!=null ? fdur(r.actualMin) : ''; F.hr.value = r.avgHr ?? '';
+  Z.forEach((z,i)=>z.value = (r.z&&r.z[i]!=null) ? fdur(r.z[i]) : '');
+  F.feel.value = r.feel||''; F.pain.value = r.pain||'';
+  $('#delBtn').style.display = S.editing ? '' : 'none'; $('#delBtn').textContent = 'Smazat'; $('#delBtn').dataset.c = '';
+  $('#edErr').textContent = ''; $('#saveBtn').disabled = false; $('#saveBtn').textContent = 'Uložit';
+  hints(); $('#ov').classList.add('on'); document.body.style.overflow = 'hidden';
+}
+function closeOv(){ document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on')); document.body.style.overflow = ''; }
+function hints(){
+  const km = num(F.km.value), m = dur(F.min.value), zs = Z.map(z=>dur(z.value)||0), t = zs.reduce((a,b)=>a+b,0);
+  $('#pace').textContent = pace(m,km) ? 'Tempo: '+pace(m,km) : ' ';
+  let h = 'Minuty v zónách, klidně i jako 12:30.';
+  if(t){ h = 'Součet zón: '+fdur(t)+(m?' z '+fdur(m):'')+' · Z1–2: '+Math.round((zs[0]+zs[1])/t*100)+' %'; if(m && Math.abs(t-m)>Math.max(2,m*0.05)) h += ' · součet nesedí s časem'; }
+  $('#zsum').textContent = h;
+}
+$('#ed').addEventListener('input', hints);
+$('#ed').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if(!F.date.value){ $('#edErr').textContent = 'Vyplň datum.'; return; }
+  const old = S.editing ? S.runs.get(S.editing) : null;
+  const id = S.editing || ('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  const zs = Z.map(z=>dur(z.value));
+  const doc = {date:F.date.value, type:document.querySelector('input[name=type]:checked').value, plannedText:F.plan.value.trim(), plannedKm:num(F.pkm.value), plannedMin:dur(F.pmin.value),
+    actualKm:num(F.km.value), actualMin:dur(F.min.value), avgHr:num(F.hr.value), z:zs.some(v=>v!=null)?zs:null, feel:F.feel.value.trim(), pain:F.pain.value.trim(),
+    created:old?.created||Date.now(), updated:Date.now()};
+  $('#saveBtn').disabled = true; $('#saveBtn').textContent = 'Ukládám…';
+  D.runs[id] = doc; local(); week = mon(pd(doc.date)); closeOv(); render(); queueSync();
+});
+$('#delBtn').addEventListener('click', async e=>{
+  const b = e.currentTarget;
+  if(!b.dataset.c){ b.dataset.c = '1'; b.textContent = 'Opravdu smazat?'; return; }
+  D.runs[S.editing] = {deleted:true, updated:Date.now()}; local(); closeOv(); render(); queueSync();
+});
+$('#closeBtn').addEventListener('click', closeOv);
+$('#rClose').addEventListener('click', closeOv);
+$('#sClose').addEventListener('click', closeOv);
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('click', e=>{ if(e.target===o) closeOv(); }));
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeOv(); });
+
+/* --- race --- */
+$('#raceBtn').addEventListener('click', ()=>{ $('#rName').value = S.set.raceName||''; $('#rDate').value = S.set.raceDate||''; $('#rGoal').value = S.set.raceGoal||''; $('#rErr').textContent = ''; $('#ovR').classList.add('on'); document.body.style.overflow = 'hidden'; });
+$('#rf').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const v = {raceName:$('#rName').value.trim(), raceDate:$('#rDate').value, raceGoal:$('#rGoal').value.trim(), updated:Date.now()};
+  D.settings = v; local(); closeOv(); render(); queueSync();
+});
+
+/* --- nav --- */
+$('#prev').addEventListener('click', ()=>{ week = addD(week,-7); render(); });
+$('#next').addEventListener('click', ()=>{ week = addD(week,7); render(); });
+$('#today').addEventListener('click', ()=>{ week = mon(new Date()); render(); });
+$('#addBtn').addEventListener('click', ()=>openEd(null));
+$('#runList').addEventListener('click', e=>{ const b = e.target.closest('.run'); if(b) openEd(S.runs.get(b.dataset.id)); });
+$('#chart').addEventListener('click', e=>{ const c = e.target.closest('.col'); if(c){ week = pd(c.dataset.w); render(); window.scrollTo({top:0,behavior:'smooth'}); } });
+
+render();
+
+/* --- storage: localStorage + GitHub Gist --- */
+const FILE = 'bezecky-denik.json', K = {tok:'bd_token', gist:'bd_gist', data:'bd_data'};
+const ls = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}, del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+const blank = () => ({v:1, runs:{}, settings:{}});
+const parse = t => { try{ const o = JSON.parse(t); return {v:1, runs:o.runs||{}, settings:o.settings||{}}; }catch(e){ return blank(); } };
+let D = parse(ls.get(K.data)||'{}');
+function apply(){ S.runs.clear(); for(const [id,r] of Object.entries(D.runs)) if(!r.deleted) S.runs.set(id,{...r,id}); S.set = {...D.settings}; }
+function local(){ ls.set(K.data, JSON.stringify(D)); apply(); }
+function merge(remote, mine){
+  const out = {v:1, runs:{...remote.runs}, settings:remote.settings||{}}; let push = false;
+  for(const [id,r] of Object.entries(mine.runs)){ const o = out.runs[id]; if(!o || (r.updated||0) > (o.updated||0)){ out.runs[id] = r; push = true; } }
+  if((mine.settings?.updated||0) > (out.settings?.updated||0)){ out.settings = mine.settings; push = true; }
+  return {data:out, push};
+}
+const tok = () => ls.get(K.tok);
+async function gh(path, opt={}){
+  const r = await fetch('https://api.github.com'+path, {...opt, cache:'no-store', headers:{Authorization:'Bearer '+tok(), Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28', ...(opt.body?{'Content-Type':'application/json'}:{})}});
+  if(!r.ok){ const e = new Error('HTTP '+r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+async function gistId(){
+  let id = ls.get(K.gist); if(id) return id;
+  for(let p=1; p<=10 && !id; p++){ const l = await gh('/gists?per_page=100&page='+p); const g = l.find(g=>g.files && g.files[FILE]); if(g) id = g.id; if(l.length<100) break; }
+  if(!id){ const g = await gh('/gists', {method:'POST', body:JSON.stringify({description:'Běžecký deník – data', public:false, files:{[FILE]:{content:JSON.stringify(blank())}}})}); id = g.id; }
+  ls.set(K.gist, id); return id;
+}
+async function pull(id){
+  const g = await gh('/gists/'+id), f = g.files[FILE];
+  if(!f) return blank();
+  return parse(f.truncated ? await (await fetch(f.raw_url, {cache:'no-store'})).text() : f.content);
+}
+let chain = Promise.resolve(), lastSync = 0;
+function queueSync(){ if(!tok()){ setStatus('Uloženo jen v tomto prohlížeči. Pro synchronizaci připoj GitHub.'); return chain; } chain = chain.then(sync); return chain; }
+async function sync(){
+  setStatus('Synchronizuji…');
+  try{
+    const id = await gistId(), remote = await pull(id), m = merge(remote, D);
+    D = m.data; local();
+    if(m.push) await gh('/gists/'+id, {method:'PATCH', body:JSON.stringify({files:{[FILE]:{content:JSON.stringify(D)}}})});
+    lastSync = Date.now(); render();
+    const t = new Date(); setStatus('Synchronizováno v '+t.getHours()+':'+pad(t.getMinutes()));
+  }catch(e){
+    if(e.status===404) ls.del(K.gist);
+    setStatus(e.status===401 ? 'Token nefunguje (neplatný nebo vypršel). Zkontroluj Synchronizaci.' : 'Synchronizace se nepovedla, data jsou uložená v prohlížeči. Zkusím to znovu.');
+  }
+}
+function syncInfo(){ $('#sInfo').textContent = tok() ? 'Připojeno'+(ls.get(K.gist)?' · gist '+ls.get(K.gist):'') : 'Nepřipojeno, data jsou jen v tomto prohlížeči.'; }
+$('#syncBtn').addEventListener('click', ()=>{ $('#sTok').value = ''; $('#sErr').textContent = ''; syncInfo(); $('#ovS').classList.add('on'); document.body.style.overflow = 'hidden'; });
+$('#sf').addEventListener('submit', async e=>{
+  e.preventDefault(); const v = $('#sTok').value.trim();
+  if(!v){ $('#sErr').textContent = 'Vlož token.'; return; }
+  const prev = tok(); ls.set(K.tok, v); ls.del(K.gist);
+  $('#sSave').disabled = true; $('#sSave').textContent = 'Připojuji…'; $('#sErr').textContent = '';
+  try{ await gh('/gists?per_page=1'); await queueSync(); syncInfo(); closeOv(); }
+  catch(err){ if(prev) ls.set(K.tok, prev); else ls.del(K.tok); $('#sErr').textContent = err.status===401 ? 'Token je neplatný.' : 'Připojení se nepovedlo. Má token oprávnění „gist“?'; }
+  $('#sSave').disabled = false; $('#sSave').textContent = 'Připojit';
+});
+$('#sOff').addEventListener('click', ()=>{ ls.del(K.tok); ls.del(K.gist); syncInfo(); setStatus('Odpojeno. Data zůstávají v tomto prohlížeči a v gistu.'); });
+$('#expBtn').addEventListener('click', ()=>{
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(D,null,1)], {type:'application/json'}));
+  a.download = 'bezecky-denik-'+todayS()+'.json'; document.body.appendChild(a); a.click(); a.remove();
+});
+$('#impFile').addEventListener('change', async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const inc = parse(await f.text()); const now = Date.now();
+  for(const r of Object.values(inc.runs)) if(!r.updated) r.updated = now;
+  const m = merge(D, inc); D = m.data; local(); render(); queueSync(); e.target.value = '';
+  $('#sErr').textContent = 'Záloha nahrána: '+Object.keys(inc.runs).length+' tréninků.';
+});
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && tok() && Date.now()-lastSync > 30000) queueSync(); });
+
+apply(); $('#addBtn').disabled = false; render(); queueSync();
+}
+</script>
+</body>
+</html>
