@@ -30,9 +30,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-with
 .big small{font-size:.42em;font-weight:600;opacity:.85}
 .hero p{margin:4px 0 0;opacity:.92}
 .hero button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5);margin-top:10px;min-height:40px}
-.hk{text-align:right}
+.hk{display:flex;justify-content:flex-end;gap:28px;flex-wrap:wrap}.hk p{margin:0 0 2px}
 #status{font-size:14px;opacity:.9;margin-top:6px}
-@media(max-width:560px){.hero .wrap{grid-template-columns:minmax(0,1fr) auto;gap:12px}.hero .hk p{font-size:14px}.hero h1{font-size:17px}}
+@media(max-width:560px){.hero .wrap{grid-template-columns:minmax(0,1fr);gap:14px}.hk{justify-content:flex-start}.hero .hk p{font-size:14px}.hero h1{font-size:17px}}
 </style>
 <header class="hero">
   <div class="wrap">
@@ -44,9 +44,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-with
       <div id="status">Načítám data…</div>
     </div>
     <div class="hk">
-      <p>Tento týden</p>
-      <div class="big" id="heroKm">0 <small>km</small></div>
-      <p id="heroPlan">z plánu 0 km</p>
+      <div><p>Tento týden</p><div class="big" id="heroKm">0 <small>km</small></div></div>
+      <div><p>Celá příprava</p><div class="big" id="heroTot">0 <small>km</small></div></div>
     </div>
   </div>
 </header>
@@ -291,7 +290,7 @@ function renderHero(){
   } else { cd.innerHTML = '– <small>dní do závodu</small>'; race.textContent = 'Nastav si závod a datum.'; }
   const s = stats(runsIn(mon(new Date())));
   $('#heroKm').innerHTML = nf(s.done)+' <small>km</small>';
-  $('#heroPlan').textContent = 'z plánu '+nf(s.plan)+' km';
+  $('#heroTot').innerHTML = nf([...S.runs.values()].reduce((a,r)=>a+(isDone(r)?r.actualKm||0:0),0))+' <small>km</small>';
 }
 
 function renderWeek(){
