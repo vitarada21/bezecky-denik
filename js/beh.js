@@ -36,7 +36,7 @@ function runRow(r, cls='run'){
   const plan = [r.plannedKm?'plán <b>'+nf(r.plannedKm)+' km</b>':'', r.plannedMin?'<b>'+esc(fdur(r.plannedMin))+'</b> min':''].filter(Boolean).join(' · ');
   const act = dn ? [r.actualKm?'<b>'+nf(r.actualKm,2)+' km</b>':'', r.actualMin?'<b>'+esc(fdur(r.actualMin))+'</b>':'', pace(r.actualMin,r.actualKm), r.avgHr?r.avgHr+' tep':''].filter(Boolean).join(' · ') : '';
   return '<button type="button" class="'+cls+(dn?' done':'')+'" data-run="'+esc(r.id)+'"><div class="day'+(r.date===t?' today':'')+'">'+DN[(d.getDay()+6)%7]+'<small>'+d.getDate()+'. '+(d.getMonth()+1)+'.</small></div><div>'
-    +'<span class="pill" style="background:'+ty[1]+'">'+ty[0]+'</span>'+(r.strava?'<span class="stv">Strava</span> ':'')+(dn?'<span class="mut" style="font-size:14px;font-weight:600">Odběhnuto</span>':'<span class="mut" style="font-size:14px">Naplánováno</span>')
+    +'<span class="pill" style="background:'+ty[1]+'">'+ty[0]+'</span>'+(dn?'<span class="mut" style="font-size:14px;font-weight:600">Odběhnuto</span>':'<span class="mut" style="font-size:14px">Naplánováno</span>')
     +(r.plannedText?'<div class="pt">'+esc(r.plannedText)+'</div>':'')
     +'<div class="meta">'+(plan?'<span>'+plan+'</span>':'')+(act?'<span>'+act+'</span>':'')+'</div>'
     +(zt?'<div class="mz">'+(r.z||[]).map((v,i)=>'<i style="width:'+((v||0)/zt*100)+'%;background:'+ZC[i]+'"></i>').join('')+'</div>':'')
@@ -72,12 +72,11 @@ function render(v){
   const cols = 'grid-template-columns:repeat('+ws.length+',minmax(0,1fr))';
   const last4 = []; const cw = mon(new Date()); for(let i=0;i<4;i++) last4.push(stats(runsIn(addD(cw,-7*i))));
   const done4 = last4.reduce((a,x)=>a+x.done,0), zt4 = last4.reduce((a,x)=>a+x.zt,0), hi4 = last4.reduce((a,x)=>a+x.high,0);
-  const stv = OS.strava && OS.strava.connected();
   v.innerHTML = `<header class="band" style="--mc:var(--c-beh)"><div class="wrap"><div><p class="kick">Tréninky</p><h1>${ri?(ri.days>0?ri.days+' dní do závodu':ri.days===0?'Dnes je závod':'Po závodě'):'Tréninky'}</h1><p>${esc(ri?ri.text:'Nastav si cílový závod a uvidíš odpočet.')}</p><div class="sub"><button type="button" id="raceBtn">${ri?'Upravit závod':'Nastavit závod'}</button></div></div>
   <div class="stats"><div class="stat"><span>Tento týden</span><b>${nf(sNow.done)} <small>/ ${nf(sNow.plan)} km</small></b></div><div class="stat"><span>Celá příprava</span><b>${nf(totalKm())} <small>km</small></b></div><div class="stat"><span>Intenzita 80/20</span><b>${sNow.hp==null?'–':Math.round(100-sNow.hp)+' / '+Math.round(sNow.hp)}</b></div></div></div></header>
   <section class="wk wrap">
    <div class="nav"><h2>${(cur?'Tento týden · ':'')+wkLabel(week)}</h2><button id="prev" type="button" aria-label="Předchozí týden">‹</button><button id="today" type="button">Dnes</button><button id="next" type="button" aria-label="Další týden">›</button></div>
-   <div class="runs"><div class="rh"><h2>Tréninky týdne</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${stv?'<button type="button" id="stImp">Načíst ze Stravy</button>':''}<button class="add" id="addBtn" type="button">+ Přidat trénink</button></div></div>
+   <div class="runs"><div class="rh"><h2>Tréninky týdne</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="add" id="addBtn" type="button">+ Přidat trénink</button></div></div>
    <div id="runList">${list.length ? list.map(r=>runRow(r)).join('') : '<div class="empty">V tomto týdnu zatím nejsou žádné tréninky. Přidej je z plánu Kiprun Pacer.</div>'}</div></div>
    <h2 class="sh">Vyhodnocení týdne</h2>
    <div class="grid">
@@ -99,7 +98,6 @@ function render(v){
   $('#today').onclick = ()=>{ week = mon(new Date()); render(v); };
   $('#addBtn').onclick = ()=>openEd(null);
   $('#raceBtn').onclick = openRace;
-  const si = $('#stImp'); if(si) si.onclick = async ()=>{ si.disabled = true; si.textContent = 'Načítám…'; const n = await OS.strava.importRecent(); if(n==null){ si.disabled = false; si.textContent = 'Načíst ze Stravy'; } else { OS.toast(n ? 'Ze Stravy doplněno '+n+' tréninků.' : 'Ze Stravy nic nového.'); render(v); } };
   $('#chart').onclick = e=>{ const c = e.target.closest('.col'); if(c){ week = pd(c.dataset.w); render(v); scrollTo({top:0,behavior:'smooth'}); } };
 }
 document.addEventListener('click', e=>{ const b = e.target.closest('[data-run]'); if(b) openEd(OS.runs.get(b.dataset.run)); });
@@ -141,7 +139,6 @@ $('#ed').addEventListener('submit', e=>{
   const doc = {date:F.date.value, type:document.querySelector('input[name=type]:checked').value, plannedText:F.plan.value.trim(), plannedKm:num(F.pkm.value), plannedMin:dur(F.pmin.value),
     actualKm:num(F.km.value), actualMin:dur(F.min.value), avgHr:num(F.hr.value), z:zs.some(x=>x!=null)?zs:null, feel:F.feel.value.trim(), pain:F.pain.value.trim(),
     created:old?.created||Date.now(), updated:Date.now()};
-  if(old && old.strava) doc.strava = old.strava;
   OS.D.runs[id] = doc; week = mon(pd(doc.date)); OS.saveRuns(); OS.closeOv(); OS.render();
 });
 $('#delBtn').addEventListener('click', e=>{

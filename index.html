@@ -112,11 +112,6 @@
     <div class="acts" style="margin-top:6px"><button type="button" id="vLock">Zamknout teď</button><button type="button" id="vForget">Zapomenout heslo na tomto zařízení</button></div>
     <h3>Vzhled</h3>
     <div class="segpick" id="themePick"><label><input type="radio" name="theme" value="">Podle systému</label><label><input type="radio" name="theme" value="light">Světlý</label><label><input type="radio" name="theme" value="dark">Tmavý</label></div>
-    <h3>Strava</h3>
-    <p class="hint">Automatické doplňování km, času, tepu a zón do tréninků. Potřebuje malý server (Cloudflare Worker), návod je v README repozitáře.</p>
-    <label class="f">Adresa Strava serveru<input id="stUrl" placeholder="https://muj-os-strava.tvoje-jmeno.workers.dev" autocomplete="off"></label>
-    <p class="hint" id="stInfo"></p>
-    <div class="acts" style="margin-top:6px"><button type="button" id="stConn">Připojit Stravu</button><button type="button" id="stOff">Odpojit</button></div>
     <h3>Záloha</h3>
     <p class="hint">Záloha deníku a poznámek je nešifrovaná, ulož ji na bezpečné místo.</p>
     <div class="acts" style="margin-top:6px"><button type="button" id="expRuns">Stáhnout tréninky (JSON)</button><button type="button" id="expAll">Stáhnout všechno (JSON)</button></div>
@@ -187,7 +182,6 @@
 <script src="js/poznamky.js"></script>
 <script src="js/dnes.js"></script>
 <script src="js/rok.js"></script>
-<script src="js/strava.js"></script>
 <script>OS.start();</script>
 </body>
 </html>

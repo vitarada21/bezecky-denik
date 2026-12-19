@@ -1,6 +1,0 @@
-name = "muj-os-strava"
-main = "worker.js"
-compatibility_date = "2026-12-01"
-
-[vars]
-ALLOWED_ORIGIN = "https://vitarada21.github.io"
