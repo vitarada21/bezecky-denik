@@ -50,13 +50,14 @@ const ITER = 310000;
 async function derive(pw, salt){ const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:ITER, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, true, ['encrypt','decrypt']); }
 async function seal(key, saltB64, obj){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(obj)))); return {v:1, alg:'AES-GCM-256, PBKDF2-SHA256 '+ITER, salt:saltB64, iv:b64(iv), ct:b64(ct)}; }
 async function unseal(key, box){ const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:ub64(box.iv)}, key, ub64(box.ct)); return JSON.parse(td.decode(pt)); }
-const blankVault = () => ({v:1, plan:null, reviews:{}, journal:{}, notes:{}});
-const normVault = o => ({v:1, plan:o.plan||null, reviews:o.reviews||{}, journal:o.journal||{}, notes:o.notes||{}});
+const blankVault = () => ({v:1, plan:null, reviews:{}, journal:{}, notes:{}, events:{}, years:{}});
+const normVault = o => ({v:1, plan:o.plan||null, reviews:o.reviews||{}, journal:o.journal||{}, notes:o.notes||{}, events:o.events||{}, years:o.years||{}});
+const VKEYS = ['reviews','journal','notes','events','years'];
 const ts = x => x ? (x.updated||x._t||0) : 0;
 function mergeVault(remote, mine){
   const out = normVault(clone(remote)); let push = false, changed = false;
   if(ts(mine.plan) > ts(out.plan)){ out.plan = mine.plan; push = true; } else if(ts(out.plan) > ts(mine.plan)) changed = true;
-  for(const k of ['reviews','journal','notes']){
+  for(const k of VKEYS){
     for(const [id,x] of Object.entries(mine[k]||{})){ const o = out[k][id]; if(!o || ts(x) > ts(o)){ out[k][id] = x; push = true; } }
     for(const [id,x] of Object.entries(out[k])){ const m = (mine[k]||{})[id]; if(!m || ts(x) > ts(m)) changed = true; }
   }
@@ -91,7 +92,7 @@ function lock(){ V = null; KEY = null; SALT = ''; onVault(); }
 let vTimer = 0;
 async function persistVault(){ if(!KEY || !V) return null; const box = await seal(KEY, SALT, V); ls.set(K.vault, JSON.stringify(box)); return box; }
 function vaultChanged(){ clearTimeout(vTimer); vTimer = setTimeout(async ()=>{ await persistVault(); queueSync(2500); }, 500); setStatus('Ukládám…'); }
-const vaultHasData = () => V && (V.plan || Object.keys(V.journal).length || Object.keys(V.notes).length || Object.keys(V.reviews).length);
+const vaultHasData = () => V && (V.plan || VKEYS.some(k=>Object.keys(V[k]||{}).length));
 function onVault(){ hooks.forEach(f=>{ try{ f(); }catch(e){ console.error(e); } }); refresh(); }
 const hooks = [];
 
@@ -144,11 +145,11 @@ async function sync(){
   }
 }
 let stLevel = '';
-function setStatus(t, level){ const e = $('#stxt'); if(e) e.textContent = t; const d = $('#sdot'); if(level!==undefined) stLevel = level; if(d){ d.className = stLevel ? 's-'+stLevel : ''; d.title = t; } const si = $('#sInfo'); if(si && $('#ovS').classList.contains('on')) syncInfo(); }
+function setStatus(t, level){ const e = $('#stxt'); if(e) e.textContent = t; if(level!==undefined) stLevel = level; ['#sdot','#sdot2'].forEach(q=>{ const d = $(q); if(d){ d.className = 'dotS'+(stLevel ? ' s-'+stLevel : ''); d.title = t; } }); const si = $('#sInfo'); if(si && $('#ovS').classList.contains('on')) syncInfo(); }
 
 /* ---------- navigace ---------- */
 const mods = {};
-const TITLES = {dnes:'Dnes', treninky:'Tréninky', plan:'Plán', denik:'Deník', poznamky:'Poznámky'};
+const TITLES = {dnes:'Dnes', treninky:'Tréninky', plan:'Plán', denik:'Deník', poznamky:'Poznámky', rok:'Rok'};
 let cur = 'dnes', curSub = '';
 function parseHash(){ const h = location.hash.slice(1); const [m, ...r] = h.split('-'); return TITLES[m] ? [m, r.join('-')] : ['dnes','']; }
 function go(m, sub){ const h = '#'+m+(sub?'-'+sub:''); if(location.hash !== h){ try{ history.pushState(null,'',h); }catch(e){ location.hash = h; } } route(); scrollTo(0,0); }
@@ -216,7 +217,21 @@ function syncInfo(){
   const m = $('#vMerge'); if(m) m.onclick = ()=>askUnlock('remote');
   $('#vLock').disabled = !V; $('#vForget').disabled = !ls.get(K.key);
 }
-$('#gearBtn').addEventListener('click', ()=>{ $('#sTok').value = ''; $('#sErr').textContent = ''; $('#impMsg').textContent = ''; syncInfo(); openOv('#ovS'); });
+function openSettings(){ $('#sTok').value = ''; $('#sErr').textContent = ''; $('#impMsg').textContent = ''; syncInfo(); const t = ls.get('os_theme')||''; $$('#themePick input').forEach(i=>i.checked = i.value===t); setHooks.forEach(f=>f()); openOv('#ovS'); }
+const setHooks = [];
+document.addEventListener('click', e=>{ if(e.target.closest('[data-settings]')) openSettings(); });
+function applyTheme(t){ if(t==='light'||t==='dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+$('#themePick').addEventListener('change', e=>{ const t = e.target.value; if(t) ls.set('os_theme', t); else ls.del('os_theme'); applyTheme(t); });
+/* rychlé přidání */
+document.addEventListener('click', e=>{
+  if(e.target.closest('[data-qadd]')){ openOv('#ovQ'); return; }
+  const q = e.target.closest('[data-q]'); if(!q) return;
+  const k = q.dataset.q; closeOv();
+  if(k==='run') mods.treninky.openEd(null, todayS());
+  else if(k==='jr'){ if(mods.denik.setDate) mods.denik.setDate(todayS()); go('denik'); setTimeout(()=>{ const t = $('#view .jt'); t && t.focus(); }, 60); }
+  else if(k==='ev'){ if(mods.rok && mods.rok.openEvent) mods.rok.openEvent(null, todayS()); }
+  else if(k==='note'){ openOv('#ovQ'); setTimeout(()=>{ const t = $('#ovQ [data-qn]'); t && t.focus(); }, 30); }
+});
 $('#sf').addEventListener('submit', async e=>{
   e.preventDefault(); const v = $('#sTok').value.trim();
   if(!v){ $('#sErr').textContent = 'Vlož token.'; return; }
@@ -243,7 +258,7 @@ $('#impFile').addEventListener('change', async e=>{
     if(!vp && o.goals && o.areas) vp = {plan:o, reviews:{}};
     if(vp){
       if(!V){ msg.textContent = 'Záloha obsahuje plán, deník nebo poznámky. Nejdřív odemkni nebo nastav heslo a nahraj ji znovu.'; e.target.value = ''; return; }
-      const inc = normVault(vp); if(inc.plan) inc.plan._t = now; for(const k of ['reviews','journal','notes']) for(const x of Object.values(inc[k])){ if(x._t!==undefined) x._t = Math.max(x._t||0, now); else x.updated = Math.max(x.updated||0, now); }
+      const inc = normVault(vp); if(inc.plan) inc.plan._t = now; for(const k of VKEYS) for(const x of Object.values(inc[k])){ if(x._t!==undefined) x._t = Math.max(x._t||0, now); else x.updated = Math.max(x.updated||0, now); }
       const m = mergeVault(V, inc); V = m.data; hooks.forEach(h=>h()); vaultChanged(); parts.push('plán, deník a poznámky');
     }
     msg.textContent = parts.length ? 'Nahráno: '+parts.join(', ')+'.' : 'Soubor neobsahuje nic, co by šlo nahrát.'; refresh();
@@ -258,6 +273,7 @@ document.addEventListener('visibilitychange', ()=>{
 
 async function start(){
   addEventListener('hashchange', route);
+  if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
   await tryRemembered();
   hooks.forEach(f=>{ try{ f(); }catch(e){ console.error(e); } });
   route();
@@ -267,5 +283,5 @@ async function start(){
 return { $, $$, pad, ymd, pd, addD, mon, todayS, esc, nf, uid, clone, fold, longDate, DNY, MES1, MES2, ls, toast, download, openOv, closeOv,
   get D(){ return D; }, set D(x){ D = x; }, runs, get race(){ return raceSet; }, saveRuns,
   get V(){ return V; }, vaultChanged, onVaultHook:f=>hooks.push(f), lockCard, askUnlock,
-  queueSync, setStatus, mods, go, setSub, render, refresh, get cur(){ return cur; }, start };
+  queueSync, setStatus, mods, go, setSub, render, refresh, get cur(){ return cur; }, start, onSettingsHook:f=>setHooks.push(f) };
 })();

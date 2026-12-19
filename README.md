@@ -1,25 +1,47 @@
 # Můj OS
 
-Osobní systém v prohlížeči: tréninky, plán roku, deník a poznámky v jedné aplikaci. Běží na adrese **https://vitarada21.github.io/bezecky-denik/**.
+Osobní systém v prohlížeči: tréninky, plán roku, deník, poznámky a celý rok na jedné obrazovce. Běží na adrese **https://vitarada21.github.io/bezecky-denik/**.
 
 ## Moduly
 
-- **Dnes** – dnešní trénink a objem týdne, otázka dne do deníku, rychlá poznámka a poslední poznámky.
-- **Tréninky** – původní Běžecký deník: tréninky z plánu Kiprun Pacer, zóny Z1–Z5, hlídání 80/20, vývoj po týdnech a odpočet do závodu.
-- **Plán** – plánovač roku 2027 podle vědecky podložených principů: průvodce v 8 krocích, přehled cílů, týdenní, měsíční a čtvrtletní revize a souhrn k tisku.
-- **Deník** – na každý den roku jedna otázka (366 otázek, každý měsíc má své téma) a volný text. Kalendář, vyhledávání a „tento den před rokem“.
-- **Poznámky** – rychlý zápis z mobilu, štítky, vyhledávání, propojení s oblastmi a cíli z plánu a formátování (nadpisy, seznamy, úkoly se zaškrtávátky, odkazy).
+- **Dnes** – pás aktuálního týdne, dnešní trénink, otázka dne do deníku, rychlá poznámka, cíle a týdenní revize. Pořadí karet se mění podle denní doby (ráno trénink, večer deník).
+- **Tréninky** – původní Běžecký deník: tréninky z plánu Kiprun Pacer, zóny Z1–Z5, hlídání 80/20, vývoj po týdnech, odpočet do závodu a import ze Stravy.
+- **Plán** – plánovač roku 2027: průvodce v 8 krocích, přehled cílů, revize a souhrn k tisku. Cíl může brát pokrok automaticky z dat (km za týden, tréninky za týden, km za rok, zápisy v deníku). Týdenní revize ukazuje i týden v systému: tréninky, deník a poznámky k roztřídění.
+- **Deník** – na každý den jedna otázka (366 otázek, každý měsíc má své téma), volný text a energie 1–10. Přejetím prstem se přepíná mezi dny, režim psaní skryje vše ostatní.
+- **Poznámky** – rychlý zápis odkudkoli (tlačítko +), štítky, vyhledávání, propojení s oblastmi a cíli, formátování a odkazy mezi poznámkami: `[[Název poznámky]]`. U každé poznámky vidíš, které poznámky na ni odkazují.
+- **Rok** – velký kalendář: celý rok na jedné obrazovce, 12 řádků po 31 dnech, s událostmi (závody, dovolené, práce, rodina…), naběhanými km, zápisy v deníku a čtvrtletními revizemi. Nahoře „velká věc roku“. Dál mapa roku (heatmapa běhu a deníku) a rok v číslech.
 
 ## Data a synchronizace
 
 Všechno se ukládá do prohlížeče a do jednoho soukromého (secret) gistu na tvém GitHubu, takže to vidíš na mobilu i na počítači.
 
 - `bezecky-denik.json` – tréninky a cílový závod ve stejném formátu jako původní Běžecký deník.
-- `muj-os-sifrovane.json` – plán, revize, deník a poznámky, **zašifrované tvým heslem** (AES-GCM 256, klíč odvozený přes PBKDF2-SHA256 s 310 000 iteracemi). Bez hesla je nikdo nepřečte, ani GitHub.
+- `muj-os-sifrovane.json` – plán, revize, deník, poznámky, události a velká věc roku, **zašifrované tvým heslem** (AES-GCM 256, klíč odvozený přes PBKDF2-SHA256 s 310 000 iteracemi). Bez hesla je nikdo nepřečte, ani GitHub.
 
-Na každém zařízení jednou vložíš token (Nastavení, ozubené kolo vpravo nahoře) a zadáš heslo. Token vytvoříš na https://github.com/settings/tokens/new?scopes=gist (Classic token, zaškrtnuté jen „gist“).
+Na každém zařízení jednou vložíš token (Nastavení, ozubené kolo) a zadáš heslo. Token vytvoříš na https://github.com/settings/tokens/new?scopes=gist (Classic token, zaškrtnuté jen „gist“).
 
 **Heslo nejde obnovit.** Když ho zapomeneš, šifrovaná data zůstanou nečitelná. Tréninky šifrované nejsou, ty o heslo nepřijdou.
+
+## Vzhled a offline
+
+V Nastavení → Vzhled zvolíš světlý, tmavý nebo podle systému. Aplikace funguje i bez signálu: zobrazí se poslední načtená verze a změny se odešlou, až budeš online.
+
+## Strava (volitelné)
+
+Strava nedovolí, aby se k ní stránka připojila sama, potřebuje k tomu malý server s tajným klíčem. Ten je ve složce `strava/` a běží zdarma na Cloudflare Workers. Jednorázové nastavení:
+
+1. Na https://www.strava.com/settings/api vytvoř aplikaci (název třeba „Můj OS“, web `https://vitarada21.github.io`). Opiš si **Client ID** a **Client Secret**.
+2. Založ si účet na https://dash.cloudflare.com, otevři Workers & Pages → Create → Worker, pojmenuj ho `muj-os-strava` a vlož obsah souboru `strava/worker.js`. Ulož a nasaď.
+3. U workeru v Settings → Variables and Secrets přidej:
+   - `STRAVA_CLIENT_ID` – Client ID ze Stravy,
+   - `STRAVA_CLIENT_SECRET` – Client Secret ze Stravy (typ **Secret**),
+   - `ALLOWED_ORIGIN` – `https://vitarada21.github.io`.
+4. Adresu workeru (např. `muj-os-strava.tvoje-jmeno.workers.dev`) zapiš zpátky na Stravě do pole **Authorization Callback Domain**.
+5. V aplikaci otevři Nastavení → Strava, vlož adresu workeru (s `https://`) a klikni na Připojit Stravu.
+
+Pak v Trénincích klikneš na „Načíst ze Stravy“: běhy se doplní k naplánovaným tréninkům toho dne (km, čas, tep, minuty v zónách), nebo se založí nové. Tokeny Stravy zůstávají jen v daném prohlížeči, na každém zařízení se připojíš zvlášť. Tajný klíč je jen na Cloudflare, nikdy v tomto repozitáři.
+
+Místo webového rozhraní jde použít i `npx wrangler deploy` ve složce `strava/` (konfigurace je v `wrangler.toml`) a `npx wrangler secret put STRAVA_CLIENT_SECRET`.
 
 ## Záloha
 
@@ -35,4 +57,4 @@ Původní Běžecký deník je dál na adrese `stary.html` a používá stejná 
 
 ## Struktura
 
-Statická stránka bez serveru: `index.html`, styly v `css/app.css`, moduly v `js/` (`core.js` ukládání, šifrování a synchronizace; `beh.js`, `plan.js`, `denik.js`, `poznamky.js`, `dnes.js`; `otazky.js` otázky do deníku).
+Statická stránka bez serveru: `index.html`, styly v `css/app.css`, moduly v `js/` (`core.js` ukládání, šifrování, synchronizace a navigace; `beh.js`, `plan.js`, `denik.js`, `poznamky.js`, `dnes.js`, `rok.js`, `strava.js`; `otazky.js` otázky do deníku), offline režim v `sw.js` a Strava server ve `strava/`.

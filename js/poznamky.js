@@ -12,8 +12,10 @@ const fdate = t => { const d = new Date(t||0); return d.getDate()+'. '+(d.getMon
 const titleOf = n => n.title || (n.body||'').split('\n').find(l=>l.trim())?.replace(/^[#>\-*\s\[\]x]+/,'').slice(0,80) || 'Bez názvu';
 
 /* ---- Markdown (bezpečně: nejdřív escapovat) ---- */
+const byTitle = t => { const f = fold(t).trim(); return notes().find(n=>fold(titleOf(n)).trim()===f); };
 function inline(s){
   s = esc(s);
+  s = s.replace(/\[\[([^\]]{1,120})\]\]/g, (m,t)=>'<button type="button" class="wl'+(byTitle(t.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'"))?'':' new')+'" data-wl="'+t+'">'+t+'</button>');
   s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>');
   s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -44,7 +46,7 @@ function save(id, patch){ const n = OS.V.notes[id] || {created:Date.now()}; OS.V
 function quick(text){ text = String(text||'').trim(); if(!text || !OS.V) return null; const id = 'n'+uid(); const [first, ...rest] = text.split('\n'); save(id, {title:first.slice(0,120), body:rest.join('\n').trim(), tags:[], area:'', goal:'', inbox:true, created:Date.now()}); return id; }
 function remove(id){ const before = OS.clone(OS.V.notes[id]); OS.V.notes[id] = {deleted:true, updated:Date.now()}; OS.vaultChanged(); editId = null; OS.render(); OS.toast('Poznámka smazána', ()=>{ OS.V.notes[id] = {...before, updated:Date.now()}; OS.vaultChanged(); OS.render(); }); }
 const recent = n => notes().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,n);
-const snippet = n => (n.body||'').replace(/^\s*[-*]\s+\[( |x|X)\]\s*/gm,'').replace(/^\s*([-*]|\d+[.)])\s+/gm,'').replace(/[#>*`]/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\n+/g,' · ').trim().slice(0,160);
+const snippet = n => (n.body||'').replace(/^\s*[-*]\s+\[( |x|X)\]\s*/gm,'').replace(/^\s*([-*]|\d+[.)])\s+/gm,'').replace(/\[\[([^\]]+)\]\]/g,'$1').replace(/[#>*`]/g,'').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\n+/g,' · ').trim().slice(0,160);
 
 /* ---- seznam ---- */
 function filtered(){
@@ -74,20 +76,27 @@ function listView(){
 /* ---- editor ---- */
 function editView(){
   const n = OS.V.notes[editId]; if(!n || n.deleted){ editId = null; return listView(); }
-  return `<div class="wrap" style="padding:20px 16px 40px"><div class="ned">
+  return `<div class="wrap" style="padding-top:20px;padding-bottom:40px"><div class="ned">
    <button type="button" data-nback style="margin-bottom:10px">← Všechny poznámky</button>
    <input class="ttl" data-nk="title" value="${esc(n.title||'')}" placeholder="Název poznámky" aria-label="Název">
    <div class="g3"><label class="f">Štítky (oddělené čárkou)<input data-nk="tags" value="${esc((n.tags||[]).join(', '))}" placeholder="nápady, kniha, závod"></label>
     <label class="f">Oblast<select data-nk="area"><option value="">Žádná</option>${areas().map(a=>'<option value="'+esc(a.id)+'"'+(n.area===a.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')}</select></label>
     <label class="f">Cíl z plánu<select data-nk="goal"><option value="">Žádný</option>${goals().map(g=>'<option value="'+esc(g.id)+'"'+(n.goal===g.id?' selected':'')+'>'+esc(g.title)+'</option>').join('')}</select></label></div>
-   <div class="tb" role="toolbar" aria-label="Formátování">${preview?'':`<button type="button" data-fmt="b" aria-label="Tučně"><b>B</b></button><button type="button" data-fmt="i" aria-label="Kurzíva"><i>I</i></button><button type="button" data-fmt="h">Nadpis</button><button type="button" data-fmt="ul" aria-label="Odrážky">• Seznam</button><button type="button" data-fmt="ol" aria-label="Číslovaný seznam">1. Seznam</button><button type="button" data-fmt="task">☐ Úkol</button><button type="button" data-fmt="a">Odkaz</button>`}<span class="sp"></span><button type="button" data-prev class="${preview?'on':''}">${preview?'Upravit':'Náhled'}</button></div>
+   <div class="tb" role="toolbar" aria-label="Formátování">${preview?'':`<button type="button" data-fmt="b" aria-label="Tučně"><b>B</b></button><button type="button" data-fmt="i" aria-label="Kurzíva"><i>I</i></button><button type="button" data-fmt="h">Nadpis</button><button type="button" data-fmt="ul" aria-label="Odrážky">• Seznam</button><button type="button" data-fmt="ol" aria-label="Číslovaný seznam">1. Seznam</button><button type="button" data-fmt="task">☐ Úkol</button><button type="button" data-fmt="a">Odkaz</button><button type="button" data-fmt="wl" title="Odkaz na jinou poznámku">[[ ]]</button>`}<span class="sp"></span><button type="button" data-prev class="${preview?'on':''}">${preview?'Upravit':'Náhled'}</button></div>
    ${preview ? '<div class="md" id="nmd">'+md(n.body)+'</div>' : '<textarea class="nbody" data-nk="body" placeholder="Piš… Formátování: # nadpis, - odrážka, - [ ] úkol, **tučně**, *kurzíva*">'+esc(n.body||'')+'</textarea>'}
+   ${backlinks(n)}
    <div class="nact">${n.inbox?'<button type="button" class="pri" data-nsort>Hotovo, roztříděno</button>':''}<button type="button" class="del" data-ndel>Smazat</button><span class="mut" style="font-size:14px;margin-left:auto">Vytvořeno ${fdate(n.created)} · upraveno ${fdate(n.updated)}</span></div>
   </div></div>`;
 }
 
+function backlinks(n){
+  const f = fold(titleOf(n)).trim(); if(!f) return '';
+  const bl = notes().filter(x=>x.id!==editId && /\[\[/.test(x.body||'') && [...(x.body||'').matchAll(/\[\[([^\]]{1,120})\]\]/g)].some(m=>fold(m[1]).trim()===f));
+  return bl.length ? '<div class="blinks"><h3>Odkazují sem</h3>'+bl.map(x=>'<button type="button" data-nid="'+esc(x.id)+'">'+esc(titleOf(x))+'</button>').join('')+'</div>' : '';
+}
 function render(v, sub){
-  const band = `<header class="band" style="--mc:var(--c-pozn)"><div class="wrap"><div><p class="kick">Poznámky</p><h1>${editId&&OS.V?'Poznámka':'Moje poznámky'}</h1>${OS.V?'<p>'+notes().length+' poznámek'+(notes().filter(n=>n.inbox).length?' · '+notes().filter(n=>n.inbox).length+' k roztřídění':'')+'</p>':''}</div></div></header>`;
+  const nn = OS.V ? notes() : [], inb = nn.filter(n=>n.inbox).length;
+  const band = `<header class="band" style="--mc:var(--c-pozn)"><div class="wrap"><div><p class="kick">Poznámky</p><h1>${sub&&OS.V&&OS.V.notes[sub]?'Poznámka':'Moje poznámky'}</h1><p>Odkaz na jinou poznámku napíšeš jako [[Název]].</p></div>${OS.V?'<div class="stats"><div class="stat"><span>Poznámek</span><b>'+nn.length+'</b></div><div class="stat"><span>K roztřídění</span><b>'+inb+'</b></div></div>':''}</div></header>`;
   if(!OS.V){ v.innerHTML = band+OS.lockCard('Poznámky'); return; }
   editId = (sub && OS.V.notes[sub] && !OS.V.notes[sub].deleted) ? sub : null;
   v.innerHTML = band + (editId ? editView() : listView());
@@ -97,7 +106,8 @@ function render(v, sub){
 function open(id){ editId = id; preview = false; OS.go('poznamky', id); }
 
 /* ---- události ---- */
-document.addEventListener('submit', e=>{ const f = e.target.closest('[data-qnf]'); if(!f) return; e.preventDefault(); const i = f.querySelector('[data-qn]'); if(!OS.V){ OS.askUnlock(); return; } if(quick(i.value)){ i.value = ''; OS.toast('Poznámka uložena do „K roztřídění“.'); OS.render(); } });
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && e.target.matches('textarea[data-qn]')){ e.preventDefault(); e.target.form.requestSubmit(); } });
+document.addEventListener('submit', e=>{ const f = e.target.closest('[data-qnf]'); if(!f) return; e.preventDefault(); const i = f.querySelector('[data-qn]'); if(!OS.V){ OS.askUnlock(); return; } if(quick(i.value)){ i.value = ''; if(f.closest('.ov')) OS.closeOv(); OS.toast('Poznámka uložena do „K roztřídění“.'); OS.render(); } });
 document.addEventListener('input', e=>{
   const t = e.target.closest('[data-nk]'); if(!t || !editId || !OS.V) return;
   const k = t.dataset.nk; let v = t.value;
@@ -105,7 +115,8 @@ document.addEventListener('input', e=>{
   save(editId, {[k]:v});
 });
 document.addEventListener('click', e=>{
-  const nid = e.target.closest('[data-nid]'); if(nid){ open(nid.dataset.nid); return; }
+  const nid = e.target.closest('[data-nid]'); if(nid){ OS.closeOv(); open(nid.dataset.nid); return; }
+  const wl = e.target.closest('[data-wl]'); if(wl && OS.V){ const t = wl.dataset.wl, n = byTitle(t); if(n) open(n.id); else { const id = 'n'+uid(); save(id, {title:t, body:'', tags:[], area:'', goal:'', inbox:false, created:Date.now()}); open(id); OS.toast('Nová poznámka „'+t+'“.'); } return; }
   if(OS.cur!=='poznamky' || !OS.V) return;
   const b = e.target.closest('button'); if(!b) return;
   if(b.matches('[data-nf]')){ const k = b.dataset.nf; if(k==='all') flt = {q:flt.q, tag:'', area:'', inbox:false}; else if(k==='inbox') flt.inbox = !flt.inbox; else flt[k] = flt[k]===b.dataset.v ? '' : b.dataset.v; OS.render(); }
@@ -130,7 +141,7 @@ function fmt(k){
   const wrap = (a,b,ph) => { const x = sel||ph; nv = v.slice(0,s)+a+x+b+v.slice(en); cs = s+a.length; ce = cs+x.length; };
   const pre = p => { nv = v.slice(0,ls0)+p+v.slice(ls0); cs = s+p.length; ce = en+p.length; };
   if(k==='b') wrap('**','**','tučný text'); else if(k==='i') wrap('*','*','kurzíva');
-  else if(k==='a') wrap('[','](https://)','text odkazu');
+  else if(k==='a') wrap('[','](https://)','text odkazu'); else if(k==='wl') wrap('[[',']]','Název poznámky');
   else if(k==='h') pre('## '); else if(k==='ul') pre('- '); else if(k==='ol') pre('1. '); else if(k==='task') pre('- [ ] ');
   t.value = nv; t.focus(); t.setSelectionRange(cs, ce); t.dispatchEvent(new Event('input', {bubbles:true}));
 }

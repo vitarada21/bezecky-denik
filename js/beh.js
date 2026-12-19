@@ -36,7 +36,7 @@ function runRow(r, cls='run'){
   const plan = [r.plannedKm?'plán <b>'+nf(r.plannedKm)+' km</b>':'', r.plannedMin?'<b>'+esc(fdur(r.plannedMin))+'</b> min':''].filter(Boolean).join(' · ');
   const act = dn ? [r.actualKm?'<b>'+nf(r.actualKm,2)+' km</b>':'', r.actualMin?'<b>'+esc(fdur(r.actualMin))+'</b>':'', pace(r.actualMin,r.actualKm), r.avgHr?r.avgHr+' tep':''].filter(Boolean).join(' · ') : '';
   return '<button type="button" class="'+cls+(dn?' done':'')+'" data-run="'+esc(r.id)+'"><div class="day'+(r.date===t?' today':'')+'">'+DN[(d.getDay()+6)%7]+'<small>'+d.getDate()+'. '+(d.getMonth()+1)+'.</small></div><div>'
-    +'<span class="pill" style="background:'+ty[1]+'">'+ty[0]+'</span>'+(dn?'<span class="mut" style="font-size:14px;font-weight:600">Odběhnuto</span>':'<span class="mut" style="font-size:14px">Naplánováno</span>')
+    +'<span class="pill" style="background:'+ty[1]+'">'+ty[0]+'</span>'+(r.strava?'<span class="stv">Strava</span> ':'')+(dn?'<span class="mut" style="font-size:14px;font-weight:600">Odběhnuto</span>':'<span class="mut" style="font-size:14px">Naplánováno</span>')
     +(r.plannedText?'<div class="pt">'+esc(r.plannedText)+'</div>':'')
     +'<div class="meta">'+(plan?'<span>'+plan+'</span>':'')+(act?'<span>'+act+'</span>':'')+'</div>'
     +(zt?'<div class="mz">'+(r.z||[]).map((v,i)=>'<i style="width:'+((v||0)/zt*100)+'%;background:'+ZC[i]+'"></i>').join('')+'</div>':'')
@@ -72,11 +72,12 @@ function render(v){
   const cols = 'grid-template-columns:repeat('+ws.length+',minmax(0,1fr))';
   const last4 = []; const cw = mon(new Date()); for(let i=0;i<4;i++) last4.push(stats(runsIn(addD(cw,-7*i))));
   const done4 = last4.reduce((a,x)=>a+x.done,0), zt4 = last4.reduce((a,x)=>a+x.zt,0), hi4 = last4.reduce((a,x)=>a+x.high,0);
-  v.innerHTML = `<header class="band" style="--mc:var(--c-beh)"><div class="wrap"><div><p class="kick">Tréninky</p><div class="big">${ri?ri.html:'– <small>dní do závodu</small>'}</div><p>${esc(ri?ri.text:'Nastav si závod a datum.')}</p><div class="sub"><button type="button" id="raceBtn">Upravit závod</button></div></div>
-  <div style="display:flex;gap:28px;flex-wrap:wrap"><div><p style="margin:0 0 2px">Tento týden</p><div class="big">${nf(sNow.done)} <small>km</small></div></div><div><p style="margin:0 0 2px">Celá příprava</p><div class="big">${nf(totalKm())} <small>km</small></div></div></div></div></header>
+  const stv = OS.strava && OS.strava.connected();
+  v.innerHTML = `<header class="band" style="--mc:var(--c-beh)"><div class="wrap"><div><p class="kick">Tréninky</p><h1>${ri?(ri.days>0?ri.days+' dní do závodu':ri.days===0?'Dnes je závod':'Po závodě'):'Tréninky'}</h1><p>${esc(ri?ri.text:'Nastav si cílový závod a uvidíš odpočet.')}</p><div class="sub"><button type="button" id="raceBtn">${ri?'Upravit závod':'Nastavit závod'}</button></div></div>
+  <div class="stats"><div class="stat"><span>Tento týden</span><b>${nf(sNow.done)} <small>/ ${nf(sNow.plan)} km</small></b></div><div class="stat"><span>Celá příprava</span><b>${nf(totalKm())} <small>km</small></b></div><div class="stat"><span>Intenzita 80/20</span><b>${sNow.hp==null?'–':Math.round(100-sNow.hp)+' / '+Math.round(sNow.hp)}</b></div></div></div></header>
   <section class="wk wrap">
    <div class="nav"><h2>${(cur?'Tento týden · ':'')+wkLabel(week)}</h2><button id="prev" type="button" aria-label="Předchozí týden">‹</button><button id="today" type="button">Dnes</button><button id="next" type="button" aria-label="Další týden">›</button></div>
-   <div class="runs"><div class="rh"><h2>Tréninky týdne</h2><button class="add" id="addBtn" type="button">+ Přidat trénink</button></div>
+   <div class="runs"><div class="rh"><h2>Tréninky týdne</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${stv?'<button type="button" id="stImp">Načíst ze Stravy</button>':''}<button class="add" id="addBtn" type="button">+ Přidat trénink</button></div></div>
    <div id="runList">${list.length ? list.map(r=>runRow(r)).join('') : '<div class="empty">V tomto týdnu zatím nejsou žádné tréninky. Přidej je z plánu Kiprun Pacer.</div>'}</div></div>
    <h2 class="sh">Vyhodnocení týdne</h2>
    <div class="grid">
@@ -88,16 +89,17 @@ function render(v){
   </section>
   <section class="trend"><div class="wrap"><h2>Vývoj po týdnech</h2>
    <div class="kf"><div class="card"><h3>Ø objem, poslední 4 týdny</h3><div class="num">${nf(done4/4)} <small>km/týden</small></div></div><div class="card"><h3>Z3–5, poslední 4 týdny</h3><div class="num">${zt4?Math.round(hi4/zt4*100):'–'} <small>%</small></div></div><div class="card"><h3>Celkem naběháno</h3><div class="num">${nf(totalKm(),0)} <small>km</small></div></div></div>
-   <div class="chart" id="chart" style="${cols}">${st.map(x=>'<div class="col'+(ymd(x.w)===ymd(week)?' sel':'')+'" data-w="'+ymd(x.w)+'" title="'+nf(x.s.done)+' / '+nf(x.s.plan)+' km"><i class="g" style="height:'+(x.s.plan/mx*100)+'%"></i><i class="d" style="height:'+(x.s.done/mx*100)+'%"></i></div>').join('')}</div>
+   <div class="chartbox"><div class="chart" id="chart" style="${cols}">${st.map(x=>'<div class="col'+(ymd(x.w)===ymd(week)?' sel':'')+'" data-w="'+ymd(x.w)+'" title="'+nf(x.s.done)+' / '+nf(x.s.plan)+' km"><i class="g" style="height:'+(x.s.plan/mx*100)+'%"></i><i class="d" style="height:'+(x.s.done/mx*100)+'%"></i></div>').join('')}</div>
    <div class="lab" style="${cols}">${st.map(x=>'<span>'+x.w.getDate()+'.'+(x.w.getMonth()+1)+'.<br><b style="color:var(--ink)">'+Math.round(x.s.done)+'</b></span>').join('')}</div>
    <div class="lab hp" style="${cols}">${st.map(x=>{ const h = x.s.hp; const c = h==null?'var(--mut)':h>25?'var(--bad)':h>20?'var(--warn)':'var(--ok)'; return '<b style="color:'+c+'">'+(h==null?'–':Math.round(h)+'%')+'</b>'; }).join('')}</div>
-   <div class="leg"><span><i class="sw" style="background:var(--line)"></i>plán km</span><span><i class="sw" style="background:var(--track)"></i>odběhnuto km</span><span>Spodní řádek: podíl Z3–5 (cíl ≤ 20 %)</span><span>Klepnutím na týden ho otevřeš.</span></div>
+   <div class="leg"><span><i class="sw" style="background:var(--line)"></i>plán km</span><span><i class="sw" style="background:var(--track)"></i>odběhnuto km</span><span>Spodní řádek: podíl Z3–5 (cíl ≤ 20 %)</span><span>Klepnutím na týden ho otevřeš.</span></div></div>
   </div></section>`;
   $('#prev').onclick = ()=>{ week = addD(week,-7); render(v); };
   $('#next').onclick = ()=>{ week = addD(week,7); render(v); };
   $('#today').onclick = ()=>{ week = mon(new Date()); render(v); };
   $('#addBtn').onclick = ()=>openEd(null);
   $('#raceBtn').onclick = openRace;
+  const si = $('#stImp'); if(si) si.onclick = async ()=>{ si.disabled = true; si.textContent = 'Načítám…'; const n = await OS.strava.importRecent(); if(n==null){ si.disabled = false; si.textContent = 'Načíst ze Stravy'; } else { OS.toast(n ? 'Ze Stravy doplněno '+n+' tréninků.' : 'Ze Stravy nic nového.'); render(v); } };
   $('#chart').onclick = e=>{ const c = e.target.closest('.col'); if(c){ week = pd(c.dataset.w); render(v); scrollTo({top:0,behavior:'smooth'}); } };
 }
 document.addEventListener('click', e=>{ const b = e.target.closest('[data-run]'); if(b) openEd(OS.runs.get(b.dataset.run)); });
@@ -106,7 +108,7 @@ document.addEventListener('click', e=>{ const b = e.target.closest('[data-run]')
 const F = {date:$('#fDate'),plan:$('#fPlan'),pkm:$('#fPKm'),pmin:$('#fPMin'),km:$('#fKm'),min:$('#fMin'),hr:$('#fHr'),feel:$('#fFeel'),pain:$('#fPain')};
 const Z = [0,1,2,3,4].map(i=>$('#z'+i));
 function openEd(r, date){
-  editing = r ? r.id : null;
+  OS.closeOv(); editing = r ? r.id : null;
   $('#edTitle').textContent = r ? 'Trénink' : 'Nový trénink';
   if(!r){
     let d = date;
@@ -139,6 +141,7 @@ $('#ed').addEventListener('submit', e=>{
   const doc = {date:F.date.value, type:document.querySelector('input[name=type]:checked').value, plannedText:F.plan.value.trim(), plannedKm:num(F.pkm.value), plannedMin:dur(F.pmin.value),
     actualKm:num(F.km.value), actualMin:dur(F.min.value), avgHr:num(F.hr.value), z:zs.some(x=>x!=null)?zs:null, feel:F.feel.value.trim(), pain:F.pain.value.trim(),
     created:old?.created||Date.now(), updated:Date.now()};
+  if(old && old.strava) doc.strava = old.strava;
   OS.D.runs[id] = doc; week = mon(pd(doc.date)); OS.saveRuns(); OS.closeOv(); OS.render();
 });
 $('#delBtn').addEventListener('click', e=>{

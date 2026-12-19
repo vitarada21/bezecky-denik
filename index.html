@@ -4,34 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Můj OS</title>
-<meta name="theme-color" content="#1b1b1a">
+<meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)">
+<script>try{const t=localStorage.getItem('os_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="img/ikona-180.png">
 <link rel="icon" href="img/ikona-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Můj OS">
 </head>
 <body>
 
-<header class="top">
-  <div class="wrap">
-    <div class="brand">Můj OS</div>
-    <nav class="tabs" aria-label="Moduly">
-      <button type="button" data-go="dnes" style="--mc:var(--c-dnes)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Dnes</span></button>
-      <button type="button" data-go="treninky" style="--mc:var(--c-beh)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Tréninky</span></button>
-      <button type="button" data-go="plan" style="--mc:var(--c-plan)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg><span>Plán</span></button>
-      <button type="button" data-go="denik" style="--mc:var(--c-denik)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span>Deník</span></button>
-      <button type="button" data-go="poznamky" style="--mc:var(--c-pozn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6M9 7h3"/></svg><span>Poznámky</span></button>
-    </nav>
-    <span id="stxt">Načítám…</span>
-    <button type="button" class="gear" id="gearBtn" aria-label="Nastavení a synchronizace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i id="sdot"></i></button>
-  </div>
-</header>
+<aside class="side">
+  <div class="brand"><b>OS</b>Můj OS</div>
+  <nav class="tabs" aria-label="Moduly">
+      <button type="button" data-go="dnes" style="--mc:var(--c-dnes)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Dnes</span></button>
+      <button type="button" data-go="treninky" style="--mc:var(--c-beh)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Tréninky</span></button>
+      <button type="button" data-go="plan" style="--mc:var(--c-plan)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg><span>Plán</span></button>
+      <button type="button" data-go="denik" style="--mc:var(--c-denik)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span>Deník</span></button>
+      <button type="button" data-go="poznamky" style="--mc:var(--c-pozn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6M9 7h3"/></svg><span>Poznámky</span></button>
+      <button type="button" data-go="rok" style="--mc:var(--c-rok)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2"/></svg><span>Rok</span></button>
+  </nav>
+  <div class="grow"></div>
+  <button type="button" class="qadd" data-qadd><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Přidat</button>
+  <div class="sfoot"><i class="dotS" id="sdot"></i><span id="stxt">Načítám…</span><button type="button" class="gear" data-settings aria-label="Nastavení a synchronizace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+</aside>
+
+<header class="mtop"><div class="brand"><b>OS</b>Můj OS</div><i class="dotS" id="sdot2"></i><button type="button" class="gear" data-settings aria-label="Nastavení a synchronizace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
 
 <main id="view"><div class="wrap"><p class="mut" style="padding:24px 0">Načítám…</p></div></main>
+
+<button type="button" class="fab" data-qadd aria-label="Rychle přidat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <!-- editor tréninku -->
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="edTitle">
@@ -102,6 +110,13 @@
     <h3>Heslo k deníku, poznámkám a plánu</h3>
     <p class="hint" id="vInfo"></p>
     <div class="acts" style="margin-top:6px"><button type="button" id="vLock">Zamknout teď</button><button type="button" id="vForget">Zapomenout heslo na tomto zařízení</button></div>
+    <h3>Vzhled</h3>
+    <div class="segpick" id="themePick"><label><input type="radio" name="theme" value="">Podle systému</label><label><input type="radio" name="theme" value="light">Světlý</label><label><input type="radio" name="theme" value="dark">Tmavý</label></div>
+    <h3>Strava</h3>
+    <p class="hint">Automatické doplňování km, času, tepu a zón do tréninků. Potřebuje malý server (Cloudflare Worker), návod je v README repozitáře.</p>
+    <label class="f">Adresa Strava serveru<input id="stUrl" placeholder="https://muj-os-strava.tvoje-jmeno.workers.dev" autocomplete="off"></label>
+    <p class="hint" id="stInfo"></p>
+    <div class="acts" style="margin-top:6px"><button type="button" id="stConn">Připojit Stravu</button><button type="button" id="stOff">Odpojit</button></div>
     <h3>Záloha</h3>
     <p class="hint">Záloha deníku a poznámek je nešifrovaná, ulož ji na bezpečné místo.</p>
     <div class="acts" style="margin-top:6px"><button type="button" id="expRuns">Stáhnout tréninky (JSON)</button><button type="button" id="expAll">Stáhnout všechno (JSON)</button></div>
@@ -126,6 +141,42 @@
   </form>
 </div>
 
+<!-- rychlé přidání -->
+<div class="ov" id="ovQ" role="dialog" aria-modal="true" aria-labelledby="qTitle">
+  <div class="sheet" style="max-width:520px">
+    <h2 id="qTitle">Přidat</h2>
+    <div class="qa">
+      <button type="button" data-q="run" style="--mc:var(--c-beh)"><i>+</i><b>Trénink</b><span>Zapsat běh na dnešek</span></button>
+      <button type="button" data-q="jr" style="--mc:var(--c-denik)"><i>+</i><b>Zápis do deníku</b><span>Otázka dne a volný text</span></button>
+      <button type="button" data-q="ev" style="--mc:var(--c-rok)"><i>+</i><b>Událost</b><span>Do velkého kalendáře</span></button>
+      <button type="button" data-q="note" style="--mc:var(--c-pozn)"><i>+</i><b>Poznámka</b><span>Rychlý zápis níže</span></button>
+    </div>
+    <form data-qnf style="margin-top:14px"><label class="f">Rychlá poznámka<textarea class="inp" data-qn rows="3" placeholder="Co tě napadlo? První řádek bude název. Ctrl+Enter uloží."></textarea></label><div class="acts" style="margin-top:4px"><button type="submit" class="pri">Uložit poznámku</button><button type="button" data-close>Zavřít</button></div></form>
+  </div>
+</div>
+
+<!-- událost v kalendáři -->
+<div class="ov" id="ovE" role="dialog" aria-modal="true" aria-labelledby="eTitle">
+  <form class="sheet" id="ef" novalidate style="max-width:520px">
+    <h2 id="eTitle">Událost</h2>
+    <label class="f">Název<input id="eName" placeholder="např. Pražský půlmaraton, dovolená v Alpách"></label>
+    <div class="two" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="f">Od<input type="date" id="eFrom"></label><label class="f">Do<input type="date" id="eTo"></label></div>
+    <div class="f">Typ</div>
+    <div class="segpick" id="eCat"></div>
+    <label class="f" style="margin-top:12px">Poznámka<textarea id="eNote" rows="2"></textarea></label>
+    <div class="err" id="eErr"></div>
+    <div class="acts"><button class="pri" type="submit">Uložit</button><button type="button" data-close>Zavřít</button><button type="button" class="del" id="eDel">Smazat</button></div>
+  </form>
+</div>
+
+<!-- detail dne -->
+<div class="ov" id="ovD" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="sheet" id="dayBody" style="max-width:560px"></div>
+</div>
+
+<!-- režim psaní -->
+<div class="focus" id="focus" role="dialog" aria-modal="true" aria-label="Režim psaní"><div class="in"><div class="ftop"><span id="fDateL"></span><button type="button" class="pri" id="fDone">Hotovo</button></div><div id="fBody" style="flex:1;display:flex;flex-direction:column"></div></div></div>
+
 <div id="toast" role="status"></div>
 
 <script src="js/otazky.js"></script>
@@ -135,6 +186,8 @@
 <script src="js/denik.js"></script>
 <script src="js/poznamky.js"></script>
 <script src="js/dnes.js"></script>
+<script src="js/rok.js"></script>
+<script src="js/strava.js"></script>
 <script>OS.start();</script>
 </body>
 </html>

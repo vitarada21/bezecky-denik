@@ -50,8 +50,18 @@ const idxOf=k=>{const x=k.split('-')[2];return k[0]==='w'?+x.slice(1):+x};
 const active=()=>P.goals.filter(g=>g.status!=='dropped');
 const areaName=id=>(P.areas.find(a=>a.id===id)||{}).name||'';
 const weekKeys=()=>Object.keys(R).filter(k=>k[0]==='w').sort();
-const currentOf=g=>{let v=null;for(const k of weekKeys()){const x=num(R[k]?.m?.[g.id]);if(x!=null)v=x}return v};
-const progress=g=>{const s=num(g.start),t=num(g.target);if(s==null||t==null||s===t)return null;const c=currentOf(g)??s;return Math.max(0,Math.min(1,(c-s)/(t-s)))};
+const SRC={'':['Ručně (zapisuji v týdenní revizi)','',''],runs_w:['Tréninky: počet za týden','tréninky za týden','×/týden'],km_w:['Tréninky: km za týden','km za týden','km'],km_y:['Tréninky: km celkem za rok','naběháno za rok','km'],jr_w:['Deník: zápisy za týden','zápisy do deníku za týden','×/týden']};
+const wkStats=ws=>{const B=OS.beh;const rs=B.runsIn(ws).filter(B.isDone);let jr=0;for(let i=0;i<7;i++){const d=new Date(ws.getFullYear(),ws.getMonth(),ws.getDate()+i);const ds=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());const e=OS.V&&OS.V.journal[ds];if(e&&(e.text||'').trim())jr++}return{runs_w:rs.length,km_w:rs.reduce((a,r)=>a+(r.actualKm||0),0),jr_w:jr}};
+const thisMon=()=>{const n=new Date();const x=new Date(n.getFullYear(),n.getMonth(),n.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+function autoVal(g){if(!g.src||!OS.beh)return null;
+ if(g.src==='km_y'){const B=OS.beh;const v=[...OS.runs.values()].filter(r=>B.isDone(r)&&r.date.startsWith(String(YEAR))).reduce((a,r)=>a+(r.actualKm||0),0);return{cur:v,avg:v,week:null}}
+ const m=thisMon();const cur=wkStats(m)[g.src];const prev=[1,2,3,4].map(i=>{const w=new Date(m);w.setDate(w.getDate()-7*i);return wkStats(w)[g.src]});const has=prev.some(x=>x>0);
+ const avg=has?prev.reduce((a,b)=>a+b,0)/4:cur;return{cur:avg,avg,week:cur}}
+const metricLabel=g=>g.metric||(SRC[g.src]||[])[1]||'';
+const unitLabel=g=>g.unit||(SRC[g.src]||[])[2]||'';
+const currentOf=g=>{const a=autoVal(g);if(a)return Math.round(a.cur*10)/10;let v=null;for(const k of weekKeys()){const x=num(R[k]?.m?.[g.id]);if(x!=null)v=x}return v};
+const progressText=g=>{const a=autoVal(g),c=currentOf(g),t=num(g.target);if(a&&a.week!=null)return `Tento týden ${fmt(a.week)} · Ø 4 týdny ${fmt(a.avg)}${t!=null?' z '+fmt(t):''} ${unitLabel(g)}`;if(c==null&&num(g.start)==null)return metricLabel(g)||'Bez ukazatele';return `${metricLabel(g)}: ${fmt(c??num(g.start)??0)}${t!=null?' → '+fmt(t):''} ${unitLabel(g)}`};
+const progress=g=>{const s=num(g.start)??(g.src?0:null),t=num(g.target);if(s==null||t==null||s===t)return null;const c=currentOf(g)??s;return Math.max(0,Math.min(1,(c-s)/(t-s)))};
 const adherence=g=>{let done=0,plan=0;for(const k of weekKeys()){const r=R[k];if(!r||!r.done)continue;for(const a of g.acts){const p=num(a.per);if(!p)continue;plan+=p;done+=Math.min(p,num(r.done[a.id])||0)}}return plan?done/plan:null};
 const goalWeek=(g,k)=>{const r=R[k];return !!r&&!!r.done&&g.acts.some(a=>(num(r.done[a.id])||0)>0)};
 const stepDone=()=>{const g=active();return[
@@ -98,6 +108,7 @@ const goalForm=(g,i)=>{const k='goals.'+i;return `<div class="box"><div class="r
 <label>Proč to chci, vlastními slovy${ta(k+'.why','Co mi splnění dá? Ke které hodnotě se váže?',2)}</label>
 <div class="plab">Typ cíle</div>${seg(k+'.type',Object.entries(TYPES).map(([v,[l]])=>[v,l]))}<p class="hint mute">${TYPES[g.type]?.[1]||''}</p>
 <div class="g4"><label>Ukazatel${inp(k+'.metric','Např. běhy za týden')}</label><label>Výchozí stav${inp(k+'.start','0','number','data-t="n"')}</label><label>Cílová hodnota${inp(k+'.target','3','number','data-t="n"')}</label><label>Jednotka${inp(k+'.unit','×/týden')}</label></div>
+<label style="max-width:420px">Zdroj pokroku<select data-k="${k}.src">${Object.entries(SRC).map(([v,[l]])=>`<option value="${v}"${(g.src||'')===v?' selected':''}>${l}</option>`).join('')}</select></label>${g.src?`<p class="hint">Pokrok se počítá sám z ${g.src==='jr_w'?'deníku':'tréninků'}${g.src!=='km_y'?' jako průměr posledních 4 týdnů':''}. Teď: ${esc(progressText(g))}</p>`:''}
 <label class="w12">Termín${inp(k+'.due','','date',`min="${YEAR}-01-01" max="${YEAR}-12-31"`)}</label></div>`};
 const actRow=(i,j)=>{const k=`goals.${i}.acts.${j}`;return `<div class="act"><label>Když (kdy a kde)${inp(k+'.when','V pondělí, středu a pátek v 17:30 po příchodu domů')}</label><label>pak udělám${inp(k+'.what','obléknu se a jdu běhat')}</label><label>× týdně${inp(k+'.per','3','number','min="1" max="21" data-t="n"')}</label><label>h týdně${inp(k+'.hrs','2','number','min="0" step="0.5" data-t="n"')}</label><button type="button" class="x" data-a="delAct" data-i="${i}" data-j="${j}" aria-label="Smazat akci">×</button></div>`};
 
@@ -121,10 +132,10 @@ ${laterList()}`},
 ()=>active().length?`<p class="lead">Přepiš každý cíl tak, aby zněl jako „začnu…“ nebo „budu…“, a doplň ukazatel a termín. Typ cíle určuje, jak ho budeš měřit.</p>${P.goals.map((g,i)=>g.status==='dropped'?'':goalForm(g,i)).join('')}<button type="button" class="ghost" data-a="addGoal">+ Přidat cíl</button>`:empty('Zatím nemáš vybraný žádný cíl.','Vrať se ke kroku 3, nebo přidej cíl rovnou.'),
 
 ()=>active().length?`<p class="lead">U každého cíle si krátce představ nejlepší výsledek. Pak pojmenuj hlavní <b>vnitřní</b> překážku (únava, odkládání, telefon) a napiš na ni plán „když–pak“.</p>${P.goals.map((g,i)=>{if(g.status==='dropped')return '';const k=`goals.${i}.woop`;return `<div class="box"><h3>${esc(g.title||'Cíl bez názvu')}</h3><div class="woop">
-<label><span class="wl">Přání</span>${ta(k+'.w','Co přesně chceš v roce 2027?',2)}</label>
-<label><span class="wl">Nejlepší výsledek</span>${ta(k+'.o','Co bude nejlepší na tom, až to splníš?',2)}</label>
-<label><span class="wl">Hlavní vnitřní překážka</span>${ta(k+'.ob','Co ve mně samotném mi nejspíš zabrání?',2)}</label>
-<label><span class="wl">Plán</span>${ta(k+'.p','Když nastane [překážka], pak udělám [konkrétní krok].',2)}</label></div></div>`}).join('')}`:empty('Nejdřív si vyber cíle.','WOOP se dělá pro každý hlavní cíl zvlášť.'),
+<label><span class="wl2">Přání</span>${ta(k+'.w','Co přesně chceš v roce 2027?',2)}</label>
+<label><span class="wl2">Nejlepší výsledek</span>${ta(k+'.o','Co bude nejlepší na tom, až to splníš?',2)}</label>
+<label><span class="wl2">Hlavní vnitřní překážka</span>${ta(k+'.ob','Co ve mně samotném mi nejspíš zabrání?',2)}</label>
+<label><span class="wl2">Plán</span>${ta(k+'.p','Když nastane [překážka], pak udělám [konkrétní krok].',2)}</label></div></div>`}).join('')}`:empty('Nejdřív si vyber cíle.','WOOP se dělá pro každý hlavní cíl zvlášť.'),
 
 ()=>{if(!active().length)return empty('Nejdřív si vyber cíle.','Rozpad na čtvrtletí a týdny se dělá pro každý hlavní cíl.');const c=capCalc();return `<p class="lead">Rozděl každý cíl na čtvrtletní milníky a 1–2 týdenní akce ve tvaru „když–pak“: kdy a kde, co přesně uděláš.</p>
 ${P.goals.map((g,i)=>g.status==='dropped'?'':`<div class="box"><h3>${esc(g.title||'Cíl bez názvu')}</h3><div class="plab">Čtvrtletní milníky</div><div class="g4">${[0,1,2,3].map(q=>`<label>Q${q+1}${inp(`goals.${i}.q.${q}`,q===0?'Např. pravidelně 3× týdně':'')}</label>`).join('')}</div>
@@ -161,11 +172,11 @@ function vDash(){
  <div><div class="ymeta"><span>leden</span><span>prosinec</span></div><div class="ybar" role="img" aria-label="Uplynulá část roku ${Math.round(fr*100)} %"><i style="width:${fr*100}%"></i><b style="left:${fr*100}%"></b></div><div class="ymeta"><span>${meta}</span><span>${Math.round(fr*100)} %</span></div></div></section>
  <div class="dash"><div><div class="row sp" style="margin-bottom:12px"><h3>Hlavní cíle</h3><button type="button" class="ghost sm" data-a="go" data-v="pruvodce">Upravit plán</button></div><div class="goals">${active().map(g=>{const p=progress(g),ad=adherence(g),c=currentOf(g);const ms=g.q[q-1];
   return `<article class="gc"><div class="ar">${esc(areaName(g.area))} · ${TYPES[g.type]?.[0]||''}</div><h3>${esc(g.title||'Cíl bez názvu')}</h3>
-  ${p!=null?`<div><div class="pb"><i style="width:${p*100}%"></i></div><div class="pbl"><span>${esc(g.metric)}: ${fmt(c??num(g.start))} → ${fmt(num(g.target))} ${esc(g.unit)}</span><span>${Math.round(p*100)} %</span></div></div>`:g.metric?`<p class="mute" style="margin:0;font-size:14px">${esc(g.metric)}${c!=null?`: ${fmt(c)} ${esc(g.unit)}`:''}</p>`:''}
+  ${p!=null?`<div><div class="pb"><i style="width:${p*100}%"></i></div><div class="pbl"><span>${esc(progressText(g))}${g.src?'<span class="auto">z dat</span>':''}</span><span>${Math.round(p*100)} %</span></div></div>`:(g.metric||g.src)?`<p class="mute" style="margin:0;font-size:14px">${esc(progressText(g))}</p>`:''}
   ${ms?`<p style="margin:0;font-size:14px"><b>Q${q}:</b> ${esc(ms)}</p>`:''}
   <div class="pbl"><span>Plnění týdenních akcí ${ad==null?'–':Math.round(ad*100)+' %'}</span><span class="sq" aria-label="Týdny ${from}–${from+7}">${last8.map(x=>`<i class="${goalWeek(g,wKey(x))?'f':''}" title="Týden ${x}${goalWeek(g,wKey(x))?': splněno':''}"></i>`).join('')}</span></div></article>`}).join('')}</div>
   ${areasBlock(lastM)}</div>
- <aside class="side"><div class="box"><div class="row sp"><h3>Tento týden</h3><span class="mute" style="font-size:13px">týden ${w}</span></div>${acts.length?acts.map(({g,a})=>`<div class="wa"><span>${esc(a.what||a.when)}</span>${counter(wk,a)}</div>`).join(''):'<p class="mute">Doplň týdenní akce v kroku 6 průvodce.</p>'}<button type="button" class="pri" data-a="openRev" data-k="${wk}" style="width:100%;margin-top:12px">${wr.complete?'Check-in hotový ✓':'Otevřít týdenní check-in'}</button></div>
+ <aside class="side2"><div class="box"><div class="row sp"><h3>Tento týden</h3><span class="mute" style="font-size:13px">týden ${w}</span></div>${acts.length?acts.map(({g,a})=>`<div class="wa"><span>${esc(a.what||a.when)}</span>${counter(wk,a)}</div>`).join(''):'<p class="mute">Doplň týdenní akce v kroku 6 průvodce.</p>'}<button type="button" class="pri" data-a="openRev" data-k="${wk}" style="width:100%;margin-top:12px">${wr.complete?'Check-in hotový ✓':'Otevřít týdenní check-in'}</button></div>
  <div class="box"><h3>Příští revize</h3><ul class="nx">${nd.map(([l,d,k])=>`<li><button type="button" class="link" data-a="openRev" data-k="${k}" style="color:var(--ink);padding:0;min-height:32px">${l}</button><span class="mute">${d}</span></li>`).join('')}</ul></div>
  ${P.pre.some(r=>r.risk)?`<div class="box"><h3>Hlídané riziko</h3><p style="margin:0">${esc(P.pre.find(r=>r.risk).risk)}</p>${P.pre.find(r=>r.risk).guard?`<p class="mute" style="margin:6px 0 0">Pojistka: ${esc(P.pre.find(r=>r.risk).guard)}</p>`:''}</div>`:''}</aside></div>`}
 const counter=(k,a)=>{const n=num(R[k]?.done?.[a.id])||0;return `<span class="cnt"><button type="button" data-a="dec" data-k="${k}" data-id="${a.id}" aria-label="Ubrat">−</button><output>${n}</output><span class="mute">/ ${num(a.per)??'–'}</span><button type="button" data-a="inc" data-k="${k}" data-id="${a.id}" aria-label="Přidat">+</button></span>`};
@@ -186,7 +197,9 @@ function vReview(){
  ${max?`<div class="knav"><button type="button" class="ghost" data-a="kprev" aria-label="Předchozí"${i<=1?' disabled':''}>‹</button><b>${kLabel(rkey)}</b><button type="button" class="ghost" data-a="knext" aria-label="Další"${i>=max?' disabled':''}>›</button></div>`:''}
  ${active().length?(t==='w'?rvWeek():t==='m'?rvMonth():t==='q'?rvQuarter():rvYear()):'<div class="box"><p>Nejdřív si v průvodci nastav cíle.</p></div>'}
  ${hist.length?`<div class="box"><h3>Uložené revize</h3><div class="hist">${hist.map(k=>`<button type="button" class="ghost" data-a="openRev" data-k="${k}">${kLabel(k)}</button>`).join('')}</div></div>`:''}</section>`}
-const rvWeek=()=>{const k=rkey,r=R[k]||{};return `<div class="box"><h3>Co jsem tento týden udělal</h3>${active().map(g=>`<div class="wg"><b>${esc(g.title||'Cíl bez názvu')}</b>${g.acts.filter(a=>a.what||a.when).map(a=>`<div class="wa"><span>${esc(a.what||a.when)}</span>${counter(k,a)}</div>`).join('')}${g.metric?`<label class="row" style="font-weight:400">Aktuální stav, ${esc(g.metric)}:<input type="number" data-r="${k}.m.${g.id}" data-t="n" value="${esc(r.m?.[g.id]??'')}" class="w8" aria-label="Aktuální stav"><span>${esc(g.unit)}</span></label>`:''}</div>`).join('')}</div>
+const sysWeek=k=>{const ws=monday(idxOf(k));const B=OS.beh;const list=B.runsIn(ws),st=B.stats(list),w=wkStats(ws);const inb=OS.V?Object.values(OS.V.notes).filter(n=>!n.deleted&&n.inbox).length:0;
+ return `<div class="box"><div class="row sp"><h3>Týden v systému</h3><span class="mute" style="font-size:13px">všechno na jednom místě</span></div><div class="sysw"><div><span>Tréninky</span><b>${fmt(st.done)} <small>/ ${fmt(st.plan)} km</small></b><span>${st.nd} z ${st.n} odběhnuto</span></div><div><span>Intenzita 80/20</span><b>${st.hp==null?'–':Math.round(100-st.hp)+' / '+Math.round(st.hp)}</b><span>cíl 80 / 20</span></div><div><span>Deník</span><b>${w.jr_w} <small>/ 7 dní</small></b><span>zápisů tento týden</span></div><div><span>Poznámky</span><b>${inb}</b><span>${inb?'<button type="button" class="link" data-a="goNotes" style="padding:0;min-height:0">k roztřídění →</button>':'nic k roztřídění'}</span></div></div></div>`};
+const rvWeek=()=>{const k=rkey,r=R[k]||{};return `${sysWeek(k)}<div class="box"><h3>Co jsem tento týden udělal</h3>${active().map(g=>`<div class="wg"><b>${esc(g.title||'Cíl bez názvu')}</b>${g.acts.filter(a=>a.what||a.when).map(a=>`<div class="wa"><span>${esc(a.what||a.when)}</span>${counter(k,a)}</div>`).join('')}${g.src?`<p class="mute" style="margin:6px 0 0;font-size:14px">Automaticky: ${esc(progressText(g))}</p>`:g.metric?`<label class="row" style="font-weight:400">Aktuální stav, ${esc(g.metric)}:<input type="number" data-r="${k}.m.${g.id}" data-t="n" value="${esc(r.m?.[g.id]??'')}" class="w8" aria-label="Aktuální stav"><span>${esc(g.unit)}</span></label>`:''}</div>`).join('')}</div>
  <div class="box g2"><label>Kde jsem uvízl a proč?${rta(k+'.stuck')}</label><label>Malé vítězství týdne${rta(k+'.win','I drobný pokrok se počítá.')}</label></div>
  <div class="box"><label>Příští týden udělám: kdy, kde, co${rta(k+'.next','',3)}</label><label>Energie a pohoda 1–10</label>${score(k+'.energy','data-r')}<label class="pchk" style="margin-top:16px"><input type="checkbox" data-r="${k}.complete"${r.complete?' checked':''}> Check-in je hotový</label></div>`};
 const rvMonth=()=>{const k=rkey;return `<div class="box"><h3>Spokojenost v oblastech</h3>${P.areas.map(a=>`<div class="row sp" style="margin-top:8px"><span>${esc(a.name)} <span class="mute" style="font-size:13px">· 2026: ${P.refl.scores[a.id]??'–'}</span></span>${score(`${k}.scores.${a.id}`,'data-r')}</div>`).join('')}</div>
@@ -243,7 +256,7 @@ function onField(e,ch){const t=e.target;
   if(t.type==='range'&&t.nextElementSibling)t.nextElementSibling.textContent=t.value;
   const m=t.dataset.k.match(/^goals\.(\d+)\.(title|metric)$/);if(m){const g=P.goals[+m[1]];const h=$('h-'+g.id);if(h)h.innerHTML=goalHint(g)}
   if(/^(goals\.\d+\.acts\.\d+\.hrs|sys\.capacity|refl\.overrun)$/.test(t.dataset.k)&&$('capMsg')){const c=capCalc();$('capPlan').textContent=fmt(c.planned)+' h';$('capReal').textContent=fmt(c.real)+' h';$('capOverL').textContent=`S rezervou ${c.over} %`;$('capMsg').textContent=c.msg;$('capMsg').className='hint '+c.cls}
-  if(ch&&(t.tagName==='SELECT'||t.type==='checkbox')&&view==='pruvodce'&&step===2)render()}
+  if(ch&&(t.tagName==='SELECT'||t.type==='checkbox')&&view==='pruvodce'&&(step===2||/\.src$/.test(t.dataset.k)))render()}
  else if(t.dataset.r){setR(t.dataset.r,val(t));if(t.type==='range'&&t.nextElementSibling)t.nextElementSibling.textContent=t.value}}
 document.addEventListener('input',e=>{if(e.target.closest('.pl'))onField(e,false)});
 document.addEventListener('change',e=>{if(!e.target.closest('.pl'))return;if(e.target.id==='imp')return importFile(e.target);if(e.target.tagName==='SELECT'||e.target.type==='checkbox')onField(e,true)});
@@ -251,6 +264,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('.pl [data-
  switch(a){
  case 'go':view=b.dataset.v;render();scrollTo(0,0);break;
  case 'unlock':OS.askUnlock();break;
+ case 'goNotes':OS.go('poznamky');break;
  case 'step':view='pruvodce';step=i;render();scrollTo(0,0);break;
  case 'next':step=Math.min(7,step+1);render();scrollTo(0,0);break;
  case 'prev':step=Math.max(0,step-1);render();scrollTo(0,0);break;
@@ -298,7 +312,8 @@ function load(){const V=OS.V;if(!V){if(!demo){P=blank();R={}}return}if(demo){dem
 function touch(){if(demo||!OS.V)return;P._t=Date.now();bind();OS.vaultChanged()}
 function touchR(k){if(demo||!OS.V)return;R[k]._t=Date.now();bind();OS.vaultChanged()}
 OS.onVaultHook(load);
-const api={render:(v,sub)=>{if(sub&&SUBS[sub])view=sub;root=v;render()},
+function openWeekReview(){rt='w';rkey=wKey(curWeek());view='revize';OS.go('plan','revize')}
+const api={render:(v,sub)=>{if(sub&&SUBS[sub])view=sub;root=v;render()},openWeekReview,progressText,
  get P(){return P},active,areaName,curWeek,wKey,keyOf,currentOf,progress,TYPES};
 OS.mods.plan=api;
 return api;
