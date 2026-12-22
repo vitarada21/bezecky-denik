@@ -20,6 +20,12 @@ Všechno se ukládá do prohlížeče a do jednoho soukromého (secret) gistu na
 
 Na každém zařízení jednou vložíš token (Nastavení, ozubené kolo) a zadáš heslo. Token vytvoříš na https://github.com/settings/tokens/new?scopes=gist (Classic token, zaškrtnuté jen „gist“).
 
+### Zámek
+
+Když je nastavené heslo, celá aplikace se při otevření zamkne. Odemkneš ji heslem, nebo Face ID či otiskem prstu (zapneš v Nastavení → Heslo a zámek, zvlášť na každém zařízení; funguje přes passkey, na iPhonu od iOS 18.4). Aplikace se zase zamkne, když z ní na 5 minut odejdeš nebo ji úplně zavřeš. Ručně ji zamkneš ikonou zámku vedle ozubeného kola.
+
+Tréninky jsou za zámkem v aplikaci, ale uložené zůstávají nešifrované, aby fungovala i původní verze (`stary.html`).
+
 **Heslo nejde obnovit.** Když ho zapomeneš, šifrovaná data zůstanou nečitelná. Tréninky šifrované nejsou, ty o heslo nepřijdou.
 
 ## Vzhled a offline

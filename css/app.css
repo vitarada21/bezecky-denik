@@ -463,3 +463,21 @@ main{min-width:0;padding-bottom:48px}
  body.print-plan .psum>*:not(.psheet){display:none!important}
  .psheet{background:none;padding:0;max-width:none;border:0;box-shadow:none}.qt div{background:#f2f2ef}
 }
+
+/* zámek celé aplikace */
+body.locked>:not(#lockScr):not(#toast){display:none!important}
+body:not(.unl) .lockb{display:none}
+.lockscr{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;background:var(--bg);overflow:auto}
+.lockscr[hidden]{display:none}
+.lsin{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:stretch;text-align:center}
+.lsin .brand{justify-content:center;margin-bottom:34px}
+.lsico{width:64px;height:64px;margin:0 auto 14px;border-radius:20px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line)}
+.lsico svg{width:30px;height:30px}
+.lsin h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+.lsin>p{margin:0 0 22px}
+.lsbio{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;font-size:16px;margin-bottom:18px}
+.lsbio[hidden]{display:none}
+.lsbio svg{width:22px;height:22px}
+#lsF{text-align:left}
+#lsF button{width:100%;min-height:46px;margin-top:4px}
+#lsF .err{min-height:1.2em;margin:6px 0}
