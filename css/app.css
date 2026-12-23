@@ -581,3 +581,33 @@ body:not(.unl) .lockb{display:none}
 
 @media(max-width:700px){.band .stats{flex-wrap:wrap}.band .stat{flex:1 1 28%;min-width:96px}
  .lgh select{flex:1 1 100%}.lgh .mut{flex:1}}
+
+/* nové aktivity ze Stravy */
+.stnew{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin:14px 0 2px;padding:12px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);border-left:4px solid #fc4c02}
+.stnew>div{flex:1 1 220px;display:flex;flex-direction:column;gap:2px}.stnew span{font-size:13.5px;color:var(--mut)}.stnew .lnk{color:var(--mut);font-size:14px;min-height:40px}
+.stb em{font-style:normal;font-size:11.5px;font-weight:600;color:color-mix(in srgb,#fc4c02 65%,var(--ink));background:color-mix(in srgb,#fc4c02 14%,transparent);padding:1px 7px;border-radius:999px;margin-left:4px}
+.sttime{font-size:13px;color:var(--mut)}
+
+/* tempo a tep */
+.wb.hov{outline:2px solid var(--ink);outline-offset:1px}
+.gr{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;min-height:44px;margin-bottom:4px}
+.gr>span:not(.mut){display:flex;flex-direction:column;min-width:52px}.gr .mut{font-size:13.5px}
+.gr small{font-size:12px;color:var(--mut);font-weight:500}.gr b{font-size:17px;font-variant-numeric:tabular-nums}
+.gbox{position:relative;touch-action:pan-y;cursor:crosshair;outline-offset:6px;user-select:none;-webkit-user-select:none}
+.gt{font-size:12.5px;color:var(--mut);margin:10px 0 6px}.gt b{color:var(--ink);font-weight:600}
+.gp{position:relative;height:140px;margin-left:44px}
+.gp svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.gp path{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.gpace path{stroke:var(--c-beh)}.ghr path{stroke:light-dark(#c2255c,#f06595)}
+.gsh{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.gy{position:absolute;left:0;right:0;height:0;border-top:1px solid var(--line)}
+.gy em{position:absolute;right:calc(100% + 8px);top:-8px;font-style:normal;font-size:11.5px;line-height:16px;color:var(--mut);font-variant-numeric:tabular-nums}
+.gx{position:relative;height:18px;margin:8px 0 0 44px;font-size:11.5px;color:var(--mut)}.gx span{position:absolute;transform:translateX(-50%)}
+.gcur{position:absolute;top:0;bottom:20px;width:1px;background:var(--ink);opacity:.55;pointer-events:none;display:none}
+.gd,.gv{display:none;position:absolute;pointer-events:none}
+.gd{width:10px;height:10px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid var(--surface)}
+.gpace .gd{background:var(--c-beh)}.ghr .gd{background:light-dark(#c2255c,#f06595)}
+.gv{transform:translate(12px,-50%);padding:1px 8px;border-radius:8px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.gv.lft{transform:translate(calc(-100% - 12px),-50%)}
+#wst.on .gcur,#wst.on .gd:not([hidden]),#wst.on .gv:not([hidden]){display:block}
+@media(max-width:600px){.gr{gap:4px 16px}.gr b{font-size:15px}.gr>span:not(.mut){min-width:0}.gp{height:120px}}

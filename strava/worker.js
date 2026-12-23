@@ -1,10 +1,11 @@
 /* Můj OS – Strava server (Cloudflare Worker).
-   Drží tajný klíč Stravy, vyřizuje přihlášení (OAuth) a předává aplikaci jen čtení: seznam aktivit, detail s úseky a splity, zóny a boty.
+   Drží tajný klíč Stravy, vyřizuje přihlášení (OAuth) a předává aplikaci jen čtení: seznam aktivit, detail s úseky a splity, průběh tempa a tepu, zóny a boty.
    Povinné proměnné: STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET (jako Secret).
    Nepovinné: ALLOWED_ORIGIN (adresa aplikace), STRAVA_API (základ adresy API, Strava ho mění, starý skončí 1. 6. 2027). */
 const b64e = s => { const u = new TextEncoder().encode(s); let b = ''; for (const c of u) b += String.fromCharCode(c); return btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
 const b64d = s => { s = s.replace(/-/g,'+').replace(/_/g,'/'); while (s.length % 4) s += '='; return new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))); };
-const ALLOWED_API = [/^athlete$/, /^athlete\/activities$/, /^athlete\/zones$/, /^activities\/\d+$/, /^activities\/\d+\/zones$/, /^activities\/\d+\/laps$/, /^gear\/[A-Za-z0-9]+$/];
+const VERZE = 3;
+const ALLOWED_API = [/^athlete$/, /^athlete\/activities$/, /^athlete\/zones$/, /^activities\/\d+$/, /^activities\/\d+\/zones$/, /^activities\/\d+\/laps$/, /^activities\/\d+\/streams$/, /^gear\/[A-Za-z0-9]+$/];
 
 export default {
   async fetch(req, rawEnv) {
@@ -55,6 +56,6 @@ export default {
     }
 
     const ok = v => v ? 'nastaveno' : 'CHYBÍ';
-    return new Response('Můj OS – Strava server běží.\n\nSTRAVA_CLIENT_ID: ' + ok(env.STRAVA_CLIENT_ID) + '\nSTRAVA_CLIENT_SECRET: ' + ok(env.STRAVA_CLIENT_SECRET) + '\nAplikace: ' + origin + '\n\nDo pole Authorization Callback Domain na Stravě patří:\n' + url.host, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
+    return new Response('Můj OS – Strava server běží. Verze ' + VERZE + '.\n\nSTRAVA_CLIENT_ID: ' + ok(env.STRAVA_CLIENT_ID) + '\nSTRAVA_CLIENT_SECRET: ' + ok(env.STRAVA_CLIENT_SECRET) + '\nAplikace: ' + origin + '\n\nDo pole Authorization Callback Domain na Stravě patří:\n' + url.host, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' } });
   }
 };

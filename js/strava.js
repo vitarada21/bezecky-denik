@@ -55,6 +55,7 @@ async function token(){
 async function api(path){
   const a = await token(), r = await fetch(url()+'/api/'+path, {headers:{Authorization:'Bearer '+a}});
   if(r.status===429) throw new Error('Strava hlásí moc dotazů, zkus to za 15 minut');
+  if(r.status===403){ const b = await r.json().catch(()=>({})); if(b && b.error==='not allowed') throw new Error('stary-server'); }
   if(!r.ok) throw new Error('Strava '+r.status);
   return r.json();
 }
@@ -66,16 +67,48 @@ async function loadMeta(){ // zóny tepu a boty ze Stravy, jednou za čas
 /* ---------- seznam aktivit ---------- */
 let acts = [], page = 0, more = true, loading = false, err = '', sel = new Set(), metaDone = false;
 const imported = () => { const m = new Map(); for(const [id,r] of Object.entries(OS.D.runs)) if(r && !r.deleted && r.strava) m.set(String(r.strava), id); return m; };
-async function loadMore(){
-  if(loading || !more) return; loading = true; err = ''; OS.render();
+/* Obnovení: nejnovějších 30 aktivit při otevření a návratu do aplikace (nejvýš jednou za 15 minut) nebo tlačítkem Obnovit. */
+const EVERY = 15*60*1000, SEEN = 'os_strava_seen', aid = a => String(a.id), day = a => a.start_date_local.slice(0,10);
+let lastOk = 0, saving = false; const fresh = new Set();
+let seen = (()=>{ try { const x = JSON.parse(ls.get(SEEN)||'null'); return Array.isArray(x) ? new Set(x) : null; } catch(e){ return null; } })();
+const daysAgo = n => ymd(new Date(Date.now()-n*864e5));
+function saveSeen(){ ls.set(SEEN, JSON.stringify([...seen].slice(-300))); }
+function add(l){ // přidá nové aktivity do seznamu, nové běhy rovnou zaškrtne
+  const im = imported();
+  for(const a of l){ const k = acts.findIndex(x=>x.id===a.id); if(k>=0){ acts[k] = a; continue; } acts.push(a); if(isRun(a.sport_type||a.type) && !im.has(aid(a)) && day(a) >= daysAgo(14)) sel.add(a.id); }
+  acts.sort((a,b)=>b.start_date_local.localeCompare(a.start_date_local));
+}
+const onList = () => OS.cur==='treninky' && !!$('#stRef');
+async function check(force){
+  if(!connected() || loading || saving) return;
+  if(!force && (document.visibilityState!=='visible' || document.body.classList.contains('locked') || Date.now()-lastOk < EVERY)) return;
+  loading = true; err = ''; if(onList()) OS.refresh();
   try{
     if(!metaDone){ metaDone = true; loadMeta(); }
-    const l = await api('athlete/activities?per_page=30&page='+(page+1)); page++; if(l.length<30) more = false;
-    const im = imported();
-    for(const a of l){ if(!acts.some(x=>x.id===a.id)){ acts.push(a); if(isRun(a.sport_type||a.type) && !im.has(String(a.id)) && a.start_date_local.slice(0,10) >= ymd(new Date(Date.now()-14*864e5))) sel.add(a.id); } }
-  }catch(e){ err = e.message||'Načtení se nepovedlo.'; }
+    const l = await api('athlete/activities?per_page=30&page=1');
+    if(!page){ page = 1; more = l.length>=30; }
+    if(l.length){ const ids = new Set(l.map(aid)), old = l[l.length-1].start_date_local; acts = acts.filter(a=>ids.has(aid(a)) || a.start_date_local < old); } // smazané ve Stravě
+    add(l);
+    if(!seen){ seen = new Set(l.filter(a=>day(a) < daysAgo(1)).map(aid)); saveSeen(); } // poprvé hlásit jen včerejšek a dnešek
+    lastOk = Date.now();
+  }catch(e){ err = e.message==='Failed to fetch' || e.name==='TypeError' ? 'Strava server neodpovídá, zkontroluj připojení k internetu.' : e.message||'Načtení se nepovedlo.'; }
+  loading = false; if(OS.cur==='dnes' || onList()) OS.refresh();
+}
+async function loadMore(){
+  if(loading || saving || !more) return; loading = true; err = ''; OS.render();
+  try{ const l = await api('athlete/activities?per_page=30&page='+(page+1)); page++; if(l.length<30) more = false; add(l); if(seen){ l.forEach(a=>seen.add(aid(a))); saveSeen(); } }
+  catch(e){ err = e.message||'Načtení se nepovedlo.'; }
   loading = false; OS.render();
 }
+const news = () => { if(!seen || !connected()) return []; const im = imported(); return acts.filter(a=>!seen.has(aid(a)) && !im.has(aid(a)) && day(a) >= daysAgo(14)); };
+function markSeen(){ if(!seen) return; let n = 0; for(const a of acts) if(!seen.has(aid(a))){ seen.add(aid(a)); fresh.add(aid(a)); n++; } if(n) saveSeen(); }
+function banner(){ // upozornění na obrazovce Dnes
+  const l = news(), n = l.length; if(!n) return '';
+  const what = l.slice(0,3).map(a=>{ const t = a.sport_type||a.type, d = a.distance||0; return sportName(t)+(d ? ' '+(t==='Swim' ? nf(d,0)+' m' : nf(d/1000,1)+' km') : ''); }).join(', ')+(n>3 ? ' a další' : '');
+  return '<div class="wrap"><div class="stnew"><div><b>'+n+' '+(n===1?'nová aktivita':n<5?'nové aktivity':'nových aktivit')+' ze Stravy</b><span>'+esc(what)+'</span></div><button type="button" class="pri" data-go="treninky" data-sub="strava">Vybrat do deníku</button><button type="button" class="lnk" data-sthide>Skrýt</button></div></div>';
+}
+document.addEventListener('visibilitychange', ()=>check()); addEventListener('focus', ()=>check());
+OS.onVaultHook(()=>setTimeout(check, 400)); setTimeout(check, 1500); setInterval(()=>check(), 5*60*1000);
 const fdur = s => { s = Math.round(s||0); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0') : m+':'+String(x).padStart(2,'0'); };
 const paceS = (sp) => sp>0 ? fdur(1000/sp)+'/km' : '';
 function actLine(a){
@@ -84,17 +117,18 @@ function actLine(a){
 }
 function renderImport(){
   if(!connected()) return `<div class="card stc"><h3>Strava</h3><p>Propoj Stravu a odběhnuté tréninky si sem přeneseš i s úseky, splity, tepem a zónami. Vybíráš sám, co se do deníku uloží.</p><p class="mut">Je potřeba jednou nastavit malý server zdarma na Cloudflare, návod je v README repozitáře. Pak v Nastavení vložíš jeho adresu.</p><button type="button" class="pri" data-settings>Otevřít Nastavení</button></div>`;
-  if(!acts.length && more && !loading && !err) setTimeout(loadMore, 0);
+  if(!lastOk && !loading && !err) setTimeout(()=>check(true), 0);
+  markSeen();
   const im = imported(); let last = '', rows = '';
   for(const a of acts){
     const d = a.start_date_local.slice(0,10), t = a.sport_type||a.type, done = im.get(String(a.id));
     if(d!==last){ const dt = pd(d); rows += '<div class="stday">'+OS.DNY[dt.getDay()]+' '+dt.getDate()+'. '+(dt.getMonth()+1)+'.</div>'; last = d; }
     rows += '<label class="stact'+(done?' done':'')+(isRun(t)?' run':'')+'">'+(done?'<span class="stok">✓</span>':'<input type="checkbox" data-sa="'+a.id+'"'+(sel.has(a.id)?' checked':'')+'>')
-      +'<span class="stb"><b>'+esc(a.name)+'</b><span class="mut">'+esc(sportName(t))+(actLine(a)?' · '+esc(actLine(a)):'')+'</span></span>'
+      +'<span class="stb"><b>'+esc(a.name)+(fresh.has(aid(a)) && !done ? ' <em>nové</em>' : '')+'</b><span class="mut">'+esc(sportName(t))+(actLine(a)?' · '+esc(actLine(a)):'')+'</span></span>'
       +(done ? '<button type="button" class="lnk" data-open="'+esc(done)+'">v deníku</button>' : '')+'</label>';
   }
   const n = [...sel].filter(id=>!im.has(String(id))).length;
-  return `<div class="stbar"><p class="mut">Zaškrtni, co chceš uložit do deníku. Běhy se uloží i s úseky a splity, ostatní sporty jako souhrn a do běžeckých km se nepočítají.</p><button type="button" class="pri" id="stSave"${n?'':' disabled'}>Uložit vybrané${n?' ('+n+')':''}</button></div>
+  return `<div class="stbar"><p class="mut">Zaškrtni, co chceš uložit do deníku. Běhy se uloží i s úseky a splity, ostatní sporty jako souhrn a do běžeckých km se nepočítají.</p><span class="sttime">${lastOk ? 'Obnoveno v '+new Date(lastOk).toLocaleTimeString('cs-CZ',{hour:'numeric',minute:'2-digit'}) : ''}</span><button type="button" id="stRef"${loading?' disabled':''}>${loading?'Načítám…':'Obnovit'}</button><button type="button" class="pri" id="stSave"${n?'':' disabled'}>Uložit vybrané${n?' ('+n+')':''}</button></div>
    ${err?'<div class="alert bad"><strong>'+esc(err)+'</strong>Zkontroluj připojení, případně Stravu připoj znovu v Nastavení.</div>':''}
    <div class="stlist">${rows || (loading ? '<p class="mut">Načítám aktivity ze Stravy…</p>' : '<p class="mut">Žádné aktivity.</p>')}</div>
    ${more && acts.length ? '<button type="button" id="stMore"'+(loading?' disabled':'')+'>'+(loading?'Načítám…':'Načíst starší')+'</button>' : ''}`;
@@ -102,16 +136,49 @@ function renderImport(){
 document.addEventListener('change', e=>{ const c = e.target.closest('[data-sa]'); if(!c) return; const id = +c.dataset.sa; c.checked ? sel.add(id) : sel.delete(id); const b = $('#stSave'), n = [...sel].filter(x=>!imported().has(String(x))).length; if(b){ b.disabled = !n; b.textContent = 'Uložit vybrané'+(n?' ('+n+')':''); } });
 document.addEventListener('click', async e=>{
   if(e.target.closest('#stMore')){ loadMore(); return; }
+  if(e.target.closest('#stRef')){ check(true); return; }
+  if(e.target.closest('[data-sthide]')){ markSeen(); fresh.clear(); OS.render(); return; }
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); OS.go('treninky', 't-'+o.dataset.open); return; }
   if(e.target.closest('#stSave')){
     const b = $('#stSave'), im = imported(), list = acts.filter(a=>sel.has(a.id) && !im.has(String(a.id)));
-    b.disabled = true; let n = 0, fail = 0, lastRun = null;
+    b.disabled = true; saving = true; let n = 0, fail = 0, lastRun = null;
     for(const a of list){ b.textContent = 'Ukládám '+(n+fail+1)+' z '+list.length+'…'; try { const id = await importAct(a); n++; if(isRun(a.sport_type||a.type)) lastRun = id; sel.delete(a.id); } catch(x){ fail++; err = x.message; } }
-    OS.saveRuns(); OS.render();
+    saving = false; OS.saveRuns(); OS.render();
     if(n===1 && lastRun){ OS.go('treninky', 't-'+lastRun); OS.toast('Uloženo. Zkontroluj boty u úseků.'); }
     else OS.toast(n ? 'Uloženo '+n+' '+(n<5?'aktivity':'aktivit')+(lastRun?'. Boty u úseků upravíš v detailu tréninku.':'.')+(fail?' '+fail+' se nepovedlo.':'') : 'Nic se neuložilo: '+err);
   }
 });
+
+/* ---------- průběh tempa a tepu ----------
+   Stahuje se až při otevření tréninku. Do deníku ani do gistu se neukládá, jen v prohlížeči nejvýš 7 dní. */
+const STR = 'os_strava_str', WEEK = 7*864e5;
+const strAll = () => { try { return JSON.parse(ls.get(STR)||'{}') || {}; } catch(e){ return {}; } };
+const strMem = new Map();
+function streamsNow(id){ return strMem.get(String(id)); }
+async function streams(id){
+  id = String(id); if(strMem.has(id)) return strMem.get(id);
+  const all = strAll(); for(const k in all) if(Date.now()-all[k].at > WEEK) delete all[k];
+  if(all[id]){ strMem.set(id, all[id].s); return all[id].s; }
+  if(!connected()) throw new Error('nepripojeno');
+  const raw = await api('activities/'+id+'/streams?keys=time,distance,heartrate,altitude&key_by_type=true');
+  const g = k => { const x = Array.isArray(raw) ? raw.find(y=>y.type===k) : raw[k]; return x && x.data; };
+  const s = pack(g('time'), g('distance'), g('heartrate'), g('altitude')); strMem.set(id, s);
+  all[id] = {at:Date.now(), s}; const ks = Object.keys(all).sort((a,b)=>all[b].at-all[a].at); ks.slice(12).forEach(k=>delete all[k]);
+  ls.set(STR, JSON.stringify(all)); return s;
+}
+function pack(t, d, h, al){ // nejvýš asi 700 bodů; tempo z ujeté vzdálenosti v okně ±8 s
+  if(!t || !d || t.length<20) return null;
+  const n = t.length, tot = t[n-1], step = Math.max(2, Math.ceil(tot/700)), out = {t:[], d:[], p:[], h:h?[]:null, a:al?[]:null};
+  const at = (arr, x, from) => { let i = from; while(i<n-1 && t[i+1]<=x) i++; if(i>=n-1) return [arr[n-1], n-1]; const w = (x-t[i])/((t[i+1]-t[i])||1); return [arr[i]+(arr[i+1]-arr[i])*Math.max(0,w), i]; };
+  let i = 0, i0 = 0, i1 = 0;
+  for(let x=0; x<=tot; x+=step){
+    const m = at(d, x, i); i = m[1]; const a = Math.max(0, x-8), b = Math.min(tot, x+8), A = at(d, a, i0), Z = at(d, b, i1); i0 = A[1]; i1 = Z[1];
+    const v = (Z[0]-A[0])/((b-a)||1);
+    out.t.push(x); out.d.push(Math.round(m[0])); out.p.push(v>0.7 ? Math.round(1000/v) : null); // pomaleji než 24 min/km = stojíš
+    if(h) out.h.push(h[i] ? Math.round(h[i]) : null); if(al) out.a.push(Math.round(al[i]));
+  }
+  return out;
+}
 
 /* ---------- převod aktivity do deníku ---------- */
 function zonesFrom(zs){
@@ -153,6 +220,6 @@ async function importAct(a){
   return id;
 }
 
-const api_ = {connected, renderImport, sportName, isRun, fdur, paceS, get hrz(){ return hrz; }, get gear(){ return gear; }, loadMeta};
+const api_ = {connected, streams, streamsNow, banner, check, renderImport, sportName, isRun, fdur, paceS, get hrz(){ return hrz; }, get gear(){ return gear; }, loadMeta};
 return api_;
 })();

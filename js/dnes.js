@@ -43,7 +43,7 @@ function render(v){
   const streak = OS.V ? (()=>{ let n = 0, d = new Date(); if(!((OS.V.journal[ymd(d)]||{}).text||'').trim()) d = addD(d,-1); while(((OS.V.journal[ymd(d)]||{}).text||'').trim()){ n++; d = addD(d,-1); } return n; })() : null;
   v.innerHTML = `<header class="band" style="--mc:var(--c-dnes)"><div class="wrap"><div><p class="kick">${greet(h)}</p><h1>${esc(longDate(now))}</h1>${ri?'<p>'+esc(ri.text)+'</p>':''}</div>
     <div class="stats">${ri&&ri.days>=0?'<div class="stat"><span>Do závodu</span><b>'+ri.days+' <small>dní</small></b></div>':''}<div class="stat"><span>Týden</span><b>${nf(s.done)} <small>km</small></b></div>${streak!=null?'<div class="stat"><span>Deník v řadě</span><b>'+streak+' <small>dní</small></b></div>':''}</div></div></header>
-    <div class="wrap">${weekStrip()}</div>
+    ${OS.strava ? OS.strava.banner() : ''}<div class="wrap">${weekStrip()}</div>
     <div class="wrap today">${order.map(col=>'<div class="col">'+col.map(k=>c[k]).join('')+'</div>').join('')}</div>`;
 }
 document.addEventListener('click', e=>{

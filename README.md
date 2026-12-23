@@ -61,7 +61,9 @@ Nepovinné proměnné: `ALLOWED_ORIGIN` (když aplikace běží jinde) a `STRAVA
 
 Pravidla Strava API dovolují držet stažená data v mezipaměti nejvýš 7 dní, deník je ale ukládá natrvalo.
 
-Pak v Tréninky → Strava zaškrtneš aktivity, které chceš uložit do deníku. Běhy se doplní k naplánovaným tréninkům toho dne, nebo se založí nové, a uloží se i s úseky, kilometrovými splity, tepem a minutami v zónách. V detailu tréninku pak úseky sjednotíš a přiřadíš jim boty. Ostatní sporty (kolo, plavání, tenis…) se uloží jako souhrn a nepočítají se do běžeckých km. Tokeny Stravy zůstávají jen v daném prohlížeči, na každém zařízení se připojíš zvlášť. Tajný klíč je jen na Cloudflare, nikdy v tomto repozitáři.
+Seznam aktivit se obnoví při otevření aplikace a při návratu do ní (nejvýš jednou za 15 minut) nebo tlačítkem Obnovit. Na nové aktivity upozorní obrazovka Dnes. Do deníku se nic neuloží samo.
+
+Pak v Tréninky → Strava zaškrtneš aktivity, které chceš uložit do deníku. Běhy se doplní k naplánovaným tréninkům toho dne, nebo se založí nové, a uloží se i s úseky, kilometrovými splity, tepem a minutami v zónách. V detailu tréninku pak úseky sjednotíš a přiřadíš jim boty. Ostatní sporty (kolo, plavání, tenis…) se uloží jako souhrn a nepočítají se do běžeckých km. V detailu tréninku je i graf tempa a tepu pod sebou se společným ukazatelem. Stahuje se ze Stravy při otevření a nechává se v prohlížeči nejvýš 7 dní, do gistu se neukládá. Tokeny Stravy zůstávají jen v daném prohlížeči, na každém zařízení se připojíš zvlášť. Tajný klíč je jen na Cloudflare, nikdy v tomto repozitáři.
 
 Místo webového rozhraní jde použít i `npx wrangler deploy` ve složce `strava/` (konfigurace je v `wrangler.toml`) a `npx wrangler secret put STRAVA_CLIENT_SECRET`.
 

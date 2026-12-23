@@ -105,7 +105,7 @@ function alerts(s, list, cur){
 
 function head(ri, sNow){
   return `<header class="band" style="--mc:var(--c-beh)"><div class="wrap"><div><p class="kick">Tréninky</p><h1>${ri?(ri.days>0?ri.days+' dní do závodu':ri.days===0?'Dnes je závod':'Po závodě'):'Tréninky'}</h1><p>${esc(ri?ri.text:'Nastav si cílový závod a uvidíš odpočet.')} <button type="button" class="lnk" id="raceBtn">${ri?'upravit závod':'nastavit závod'}</button></p><div class="sub"><button type="button" data-bt="" class="${tab?'':'on'}">Týden</button><button type="button" data-bt="strava" class="${tab==='strava'?'on':''}">Strava</button><button type="button" data-bt="boty" class="${tab==='boty'?'on':''}">Boty</button></div></div>
-  <div class="stats"><div class="stat"><span>Tento týden</span><b>${nf(sNow.done)} <small>/ ${nf(sNow.plan)} km</small></b></div><div class="stat"><span>Celá příprava</span><b>${nf(totalKm())} <small>km</small></b></div><div class="stat"><span>Intenzita 80/20</span><b>${sNow.hp==null?'–':Math.round(100-sNow.hp)+' / '+Math.round(sNow.hp)}</b></div></div></div></header>`;
+  <div class="stats"><div class="stat"><span>Tento týden</span><b>${nf(sNow.done)} <small>/ ${nf(sNow.plan)} km</small></b></div><div class="stat"><span>Celá příprava</span><b>${nf(totalKm(),0)} <small>km</small></b></div><div class="stat"><span>Intenzita 80/20</span><b>${sNow.hp==null?'–':Math.round(100-sNow.hp)+' / '+Math.round(sNow.hp)}</b></div></div></div></header>`;
 }
 function range(){
   const t = new Date(), y = t.getFullYear(), m = t.getMonth();
