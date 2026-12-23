@@ -24,8 +24,8 @@ function toast(msg, undo, label){ const t = $('#toast'); t.innerHTML = '<span>'+
 function download(name, text, mime){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:mime||'application/json'})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 
 /* ---------- tréninky (stejný formát jako původní Běžecký deník) ---------- */
-const FILE = 'bezecky-denik.json', VFILE = 'muj-os-sifrovane.json';
-const K = {tok:'bd_token', gist:'bd_gist', data:'bd_data', vault:'os_vault', key:'os_key'};
+const FILE = 'bezecky-denik.json', VFILE = 'muj-os-sifrovane.json', SFILE = 'boty.json';
+const K = {tok:'bd_token', gist:'bd_gist', data:'bd_data', vault:'os_vault', key:'os_key', shoes:'os_shoes'};
 const blankRuns = () => ({v:1, runs:{}, settings:{}});
 const parseRuns = t => { try{ const o = typeof t==='string' ? JSON.parse(t) : t; return {v:1, runs:o.runs||{}, settings:o.settings||{}}; }catch(e){ return blankRuns(); } };
 let D = parseRuns(ls.get(K.data)||'{}');
@@ -41,6 +41,17 @@ function mergeRuns(remote, mine){
   return {data:out, push, changed};
 }
 applyRuns();
+
+/* ---------- boty: vlastní soubor v gistu, aby je stará verze aplikace nepřepsala ---------- */
+const parseShoes = t => { try{ const o = typeof t==='string' ? JSON.parse(t) : t; return {v:1, shoes:(o&&o.shoes)||{}}; }catch(e){ return {v:1, shoes:{}}; } };
+let SH = parseShoes(ls.get(K.shoes)||'{}');
+function saveShoes(){ ls.set(K.shoes, JSON.stringify(SH)); queueSync(1500); }
+function mergeShoes(remote, mine){
+  const out = {v:1, shoes:{...remote.shoes}}; let push = false, changed = false;
+  for(const [id,x] of Object.entries(mine.shoes)){ const o = out.shoes[id]; if(!o || (x.updated||0) > (o.updated||0)){ out.shoes[id] = x; push = true; } }
+  for(const [id,x] of Object.entries(remote.shoes)){ const m = mine.shoes[id]; if(!m || (x.updated||0) > (m.updated||0)) changed = true; }
+  return {data:out, push, changed};
+}
 
 /* ---------- šifrovaný trezor: plán, revize, deník, poznámky ---------- */
 const te = new TextEncoder(), td = new TextDecoder();
@@ -222,6 +233,8 @@ async function sync(){
     const rr = g.files[FILE] ? parseRuns(await fileText(g.files[FILE])) : blankRuns();
     const mr = mergeRuns(rr, D); D = mr.data; ls.set(K.data, JSON.stringify(D)); applyRuns();
     if(mr.push || !g.files[FILE]) files[FILE] = {content:JSON.stringify(D)};
+    const ms = mergeShoes(g.files[SFILE] ? parseShoes(await fileText(g.files[SFILE])) : {v:1, shoes:{}}, SH); SH = ms.data; ls.set(K.shoes, JSON.stringify(SH));
+    if(ms.push) files[SFILE] = {content:JSON.stringify(SH)};
     remoteBox = g.files[VFILE] ? JSON.parse(await fileText(g.files[VFILE])) : null; remoteChecked = true;
     let vChanged = false;
     if(KEY && V){
@@ -234,7 +247,7 @@ async function sync(){
     if(Object.keys(files).length) await gh('/gists/'+id, {method:'PATCH', body:JSON.stringify({files})});
     lastSync = Date.now();
     if(vChanged) hooks.forEach(f=>{ try{ f(); }catch(e){} });
-    if(mr.changed || vChanged) refresh();
+    if(mr.changed || ms.changed || vChanged) refresh();
     if(appLocked() !== wasLocked) render();
     const t = new Date();
     if(mismatch) setStatus('Data v gistu mají jiné heslo. Otevři Nastavení.', 'bad');
@@ -349,13 +362,15 @@ $('#sOff').addEventListener('click', ()=>{ ls.del(K.tok); ls.del(K.gist); setSta
 $('#sNow').addEventListener('click', async ()=>{ await queueSync(); syncInfo(); });
 $('#vLock').addEventListener('click', ()=>{ closeOv(); lockNow(); });
 $('#vBio').addEventListener('click', ()=>{ if(bioRec()){ ls.del(BIO); bioPending = null; syncInfo(); toast('Face ID / otisk vypnuto, odemykáš heslem.'); } else enrollFlow(); });
-$('#expRuns').addEventListener('click', ()=>download('treninky-'+todayS()+'.json', JSON.stringify(D,null,1)));
-$('#expAll').addEventListener('click', ()=>{ if(!V){ $('#impMsg').textContent = 'Nejdřív odemkni deník, poznámky a plán.'; return; } download('muj-os-zaloha-'+todayS()+'.json', JSON.stringify({format:'muj-os', exported:new Date().toISOString(), runs:D, vault:V},null,1)); });
+$('#expRuns').addEventListener('click', ()=>download('treninky-'+todayS()+'.json', JSON.stringify({...D, shoes:SH.shoes},null,1)));
+$('#expAll').addEventListener('click', ()=>{ if(!V){ $('#impMsg').textContent = 'Nejdřív odemkni deník, poznámky a plán.'; return; } download('muj-os-zaloha-'+todayS()+'.json', JSON.stringify({format:'muj-os', exported:new Date().toISOString(), runs:D, shoes:SH.shoes, vault:V},null,1)); });
 $('#impFile').addEventListener('change', async e=>{
   const f = e.target.files[0]; if(!f) return; const msg = $('#impMsg');
   try{
     const o = JSON.parse(await f.text()); const now = Date.now(); const parts = [];
     const runPart = o.format==='muj-os' ? o.runs : (o.runs ? o : null);
+    const shPart = o.format==='muj-os' ? o.shoes : (o.runs ? o.shoes : null);
+    if(shPart && typeof shPart==='object'){ const inc = {v:1, shoes:clone(shPart)}; for(const x of Object.values(inc.shoes)) if(!x.updated) x.updated = now; SH = mergeShoes(SH, inc).data; saveShoes(); parts.push('boty ('+Object.keys(inc.shoes).length+')'); }
     if(runPart){ const inc = parseRuns(runPart); for(const r of Object.values(inc.runs)) if(!r.updated) r.updated = now; const m = mergeRuns(D, inc); D = m.data; saveRuns(); parts.push(Object.keys(inc.runs).length+' tréninků'); }
     let vp = o.format==='muj-os' ? o.vault : null;
     if(!vp && o.plan && (o.reviews || o.plan.goals)) vp = {plan:o.plan, reviews:o.reviews||{}};
@@ -385,7 +400,7 @@ async function start(){
 }
 
 return { $, $$, pad, ymd, pd, addD, mon, todayS, esc, nf, uid, clone, fold, longDate, DNY, MES1, MES2, ls, toast, download, openOv, closeOv,
-  get D(){ return D; }, set D(x){ D = x; }, runs, get race(){ return raceSet; }, saveRuns,
+  get D(){ return D; }, set D(x){ D = x; }, runs, get race(){ return raceSet; }, saveRuns, get SH(){ return SH; }, saveShoes,
   get V(){ return V; }, vaultChanged, onVaultHook:f=>hooks.push(f), lockCard, askUnlock,
   queueSync, setStatus, mods, go, setSub, render, refresh, get cur(){ return cur; }, start, onSettingsHook:f=>setHooks.push(f) };
 })();

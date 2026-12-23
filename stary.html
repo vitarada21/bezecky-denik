@@ -400,6 +400,7 @@ $('#ed').addEventListener('submit', async e=>{
     actualKm:num(F.km.value), actualMin:dur(F.min.value), avgHr:num(F.hr.value), z:zs.some(v=>v!=null)?zs:null, feel:F.feel.value.trim(), pain:F.pain.value.trim(),
     created:old?.created||Date.now(), updated:Date.now()};
   $('#saveBtn').disabled = true; $('#saveBtn').textContent = 'Ukládám…';
+  if(old && old.shoes) doc.shoes = old.shoes; // boty zapisuje nová verze, tady je jen zachováme
   D.runs[id] = doc; local(); week = mon(pd(doc.date)); closeOv(); render(); queueSync();
 });
 $('#delBtn').addEventListener('click', async e=>{

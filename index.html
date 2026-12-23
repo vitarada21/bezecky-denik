@@ -87,6 +87,9 @@
       <label class="f">Z5<input id="z4" inputmode="decimal"></label>
     </div>
     <p class="hint" id="zsum">Minuty v zónách, klidně i jako 12:30.</p>
+    <h3>Boty</h3>
+    <div id="fShoes"></div>
+    <p class="hint" id="shHint"></p>
     <label class="f">Pocity z tréninku<textarea id="fFeel" placeholder="Jak to šlo, jak těžké to bylo, jak ses cítil…"></textarea></label>
     <label class="f">Bolest nebo něco, co nesedí<input id="fPain" placeholder="např. levé lýtko na konci"></label>
     <div class="err" id="edErr"></div>
@@ -139,6 +142,26 @@
 </div>
 
 <!-- odemčení / vytvoření hesla -->
+<div class="ov" id="ovB" role="dialog" aria-modal="true" aria-labelledby="bTitle">
+  <form class="sheet" id="bf" novalidate style="max-width:460px">
+    <h2 id="bTitle">Boty</h2>
+    <label class="f">Název<input id="bName" placeholder="např. Asics Novablast 4" autocomplete="off"></label>
+    <div class="two">
+      <label class="f">Už naběháno před zapsáním (km)<input id="bStart" inputmode="decimal" placeholder="0"></label>
+      <label class="f">Životnost (km)<input id="bLimit" inputmode="numeric" placeholder="700"></label>
+    </div>
+    <p class="hint">Běžecké boty obvykle vydrží 500–800 km. Až se k hranici přiblížíš, aplikace tě upozorní.</p>
+    <label class="chk"><input type="checkbox" id="bRet"> Vyřazené, už v nich neběhám</label>
+    <p class="hint" id="bInfo"></p>
+    <div class="err" id="bErr"></div>
+    <div class="acts">
+      <button class="red" type="submit">Uložit</button>
+      <button type="button" data-close>Zavřít</button>
+      <button type="button" class="del" id="bDel">Smazat</button>
+    </div>
+  </form>
+</div>
+
 <div class="ov" id="ovU" role="dialog" aria-modal="true" aria-labelledby="uTitle">
   <form class="sheet" id="uf" novalidate style="max-width:460px">
     <h2 id="uTitle">Odemknout</h2>
