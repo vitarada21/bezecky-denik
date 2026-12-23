@@ -35,16 +35,31 @@ V Nastavení → Vzhled zvolíš světlý, tmavý nebo podle systému. Aplikace 
 
 ## Strava (volitelné)
 
-Strava nedovolí, aby se k ní stránka připojila sama, potřebuje k tomu malý server s tajným klíčem. Ten je ve složce `strava/` a běží zdarma na Cloudflare Workers. Jednorázové nastavení:
+Strava vydá přístup jen s tajným klíčem a ten nesmí být ve stránce. Proto je potřeba malý server ze složky `strava/`, který běží zdarma na Cloudflare Workers. K vytvoření API aplikace vyžaduje Strava aktivní předplatné.
 
-1. Na https://www.strava.com/settings/api vytvoř aplikaci (název třeba „Můj OS“, web `https://vitarada21.github.io`). Opiš si **Client ID** a **Client Secret**.
-2. Založ si účet na https://dash.cloudflare.com, otevři Workers & Pages → Create → Worker, pojmenuj ho `muj-os-strava` a vlož obsah souboru `strava/worker.js`. Ulož a nasaď.
-3. U workeru v Settings → Variables and Secrets přidej:
-   - `STRAVA_CLIENT_ID` – Client ID ze Stravy,
-   - `STRAVA_CLIENT_SECRET` – Client Secret ze Stravy (typ **Secret**),
-   - `ALLOWED_ORIGIN` – `https://vitarada21.github.io`.
-4. Adresu workeru (např. `muj-os-strava.tvoje-jmeno.workers.dev`) zapiš zpátky na Stravě do pole **Authorization Callback Domain**.
-5. V aplikaci otevři Nastavení → Strava, vlož adresu workeru (s `https://`) a klikni na Připojit Stravu.
+**A. Server na Cloudflare**
+
+1. Přihlas se na https://dash.cloudflare.com, otevři Workers & Pages → Create application → Start with Hello World!, pojmenuj Worker `muj-os-strava` a klikni na Deploy.
+2. Klikni na Edit code, smaž ukázkový kód, vlož celý obsah souboru [`strava/worker.js`](strava/worker.js) a klikni na Deploy.
+3. Otevři adresu Workeru (`https://muj-os-strava.….workers.dev`). Uvidíš stav serveru a doménu pro Stravu.
+
+**B. Aplikace na Stravě**
+
+4. Na https://www.strava.com/settings/api vytvoř aplikaci. Website: `https://vitarada21.github.io`. Authorization Callback Domain: adresa Workeru bez `https://` a bez lomítka na konci.
+5. Opiš si Client ID a Client Secret.
+
+**C. Klíče na server**
+
+6. Ve Workeru otevři Settings → Variables and Secrets → Add a přidej `STRAVA_CLIENT_ID` a `STRAVA_CLIENT_SECRET`, oboje jako typ Secret. Klikni na Deploy.
+7. Obnov adresu Workeru, u obou klíčů má být „nastaveno“.
+
+**D. Připojení**
+
+8. V aplikaci otevři Nastavení → Strava, vlož adresu Workeru s `https://`, klikni na Připojit Stravu a na Stravě nech zaškrtnutá všechna oprávnění.
+
+Nepovinné proměnné: `ALLOWED_ORIGIN` (když aplikace běží jinde) a `STRAVA_API` (základ adresy API). Strava adresu API mění a stará skončí 1. 6. 2027, do té doby stačí nastavit `STRAVA_API` na novou.
+
+Pravidla Strava API dovolují držet stažená data v mezipaměti nejvýš 7 dní, deník je ale ukládá natrvalo.
 
 Pak v Tréninky → Strava zaškrtneš aktivity, které chceš uložit do deníku. Běhy se doplní k naplánovaným tréninkům toho dne, nebo se založí nové, a uloží se i s úseky, kilometrovými splity, tepem a minutami v zónách. V detailu tréninku pak úseky sjednotíš a přiřadíš jim boty. Ostatní sporty (kolo, plavání, tenis…) se uloží jako souhrn a nepočítají se do běžeckých km. Tokeny Stravy zůstávají jen v daném prohlížeči, na každém zařízení se připojíš zvlášť. Tajný klíč je jen na Cloudflare, nikdy v tomto repozitáři.
 

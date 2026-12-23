@@ -22,8 +22,8 @@ function fromHash(){
     try { const t = JSON.parse(b64d(h.slice(8))); if(t.a && t.r){ ls.set(K.tok, JSON.stringify(t)); setTimeout(()=>OS.toast('Strava připojena'+(t.n?' – ahoj, '+t.n:'')+'. Aktivity najdeš v Tréninky → Strava.'), 300); } }
     catch(e){ setTimeout(()=>OS.toast('Připojení Stravy se nepovedlo.'), 300); }
     history.replaceState(null, '', location.pathname + '#treninky-strava');
-  } else if(h==='#strava-chyba'){
-    setTimeout(()=>OS.toast('Strava připojení odmítla nebo se nepovedlo.'), 300);
+  } else if(h==='#strava-chyba' || h==='#strava-prava'){
+    setTimeout(()=>OS.toast(h==='#strava-prava' ? 'Strava nepovolila čtení aktivit. Připoj se znovu a nech zaškrtnutá všechna oprávnění.' : 'Strava připojení odmítla. Zkontroluj na serveru Client ID a Client Secret.'), 300);
     history.replaceState(null, '', location.pathname + '#treninky-strava');
   }
 }
