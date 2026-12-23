@@ -29,8 +29,8 @@ const K = {tok:'bd_token', gist:'bd_gist', data:'bd_data', vault:'os_vault', key
 const blankRuns = () => ({v:1, runs:{}, settings:{}});
 const parseRuns = t => { try{ const o = typeof t==='string' ? JSON.parse(t) : t; return {v:1, runs:o.runs||{}, settings:o.settings||{}}; }catch(e){ return blankRuns(); } };
 let D = parseRuns(ls.get(K.data)||'{}');
-const runs = new Map(); let raceSet = {};
-function applyRuns(){ runs.clear(); for(const [id,r] of Object.entries(D.runs)) if(!r.deleted) runs.set(id,{...r,id}); raceSet = {...D.settings}; }
+const runs = new Map(), others = new Map(); let raceSet = {}; // others = jiné sporty ze Stravy, mimo běžecké statistiky
+function applyRuns(){ runs.clear(); others.clear(); for(const [id,r] of Object.entries(D.runs)) if(!r.deleted) (r.sport ? others : runs).set(id,{...r,id}); raceSet = {...D.settings}; }
 function saveRuns(){ ls.set(K.data, JSON.stringify(D)); applyRuns(); queueSync(1500); }
 function mergeRuns(remote, mine){
   const out = {v:1, runs:{...remote.runs}, settings:remote.settings||{}}; let push = false, changed = false;
@@ -281,7 +281,7 @@ document.addEventListener('focusout', ()=>{ if(stale) setTimeout(()=>{ if(stale)
 /* ---------- modální okna ---------- */
 function openOv(id){ $(id).classList.add('on'); document.body.style.overflow = 'hidden'; }
 function closeOv(){ $$('.ov').forEach(o=>o.classList.remove('on')); document.body.style.overflow = ''; }
-document.addEventListener('click', e=>{ if(e.target.closest('[data-close]')) closeOv(); const o = e.target.classList && e.target.classList.contains('ov') ? e.target : null; if(o) closeOv(); const g = e.target.closest('[data-go]'); if(g) go(g.dataset.go, g.dataset.sub||''); });
+document.addEventListener('click', e=>{ if(e.target.closest('[data-close]')) closeOv(); const o = e.target.classList && e.target.classList.contains('ov') ? e.target : null; if(o) closeOv(); const g = e.target.closest('[data-go]'); if(g){ if(g.closest('.ov')) closeOv(); go(g.dataset.go, g.dataset.sub||''); } });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeOv(); });
 
 /* zámek: karta pro moduly bez odemčení */
@@ -400,7 +400,7 @@ async function start(){
 }
 
 return { $, $$, pad, ymd, pd, addD, mon, todayS, esc, nf, uid, clone, fold, longDate, DNY, MES1, MES2, ls, toast, download, openOv, closeOv,
-  get D(){ return D; }, set D(x){ D = x; }, runs, get race(){ return raceSet; }, saveRuns, get SH(){ return SH; }, saveShoes,
+  get D(){ return D; }, set D(x){ D = x; }, runs, others, get race(){ return raceSet; }, saveRuns, get SH(){ return SH; }, saveShoes,
   get V(){ return V; }, vaultChanged, onVaultHook:f=>hooks.push(f), lockCard, askUnlock,
   queueSync, setStatus, mods, go, setSub, render, refresh, get cur(){ return cur; }, start, onSettingsHook:f=>setHooks.push(f) };
 })();

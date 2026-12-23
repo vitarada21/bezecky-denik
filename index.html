@@ -131,6 +131,11 @@
     <p class="hint" id="vBioInfo"></p>
     <h3>Vzhled</h3>
     <div class="segpick" id="themePick"><label><input type="radio" name="theme" value="">Podle systému</label><label><input type="radio" name="theme" value="light">Světlý</label><label><input type="radio" name="theme" value="dark">Tmavý</label></div>
+    <h3>Strava</h3>
+    <p class="hint">Výběr aktivit ze Stravy do deníku, u běhů i s úseky, splity, tepem a zónami. Potřebuje malý server zdarma (Cloudflare Worker), návod je v README repozitáře.</p>
+    <label class="f">Adresa Strava serveru<input id="stUrl" placeholder="https://muj-os-strava.tvoje-jmeno.workers.dev" autocomplete="off"></label>
+    <p class="hint" id="stInfo"></p>
+    <div class="acts" style="margin-top:6px"><button type="button" id="stConn">Připojit Stravu</button><button type="button" id="stOff">Odpojit</button></div>
     <h3>Záloha</h3>
     <p class="hint">Záloha deníku a poznámek je nešifrovaná, ulož ji na bezpečné místo.</p>
     <div class="acts" style="margin-top:6px"><button type="button" id="expRuns">Stáhnout tréninky (JSON)</button><button type="button" id="expAll">Stáhnout všechno (JSON)</button></div>
@@ -148,9 +153,12 @@
     <label class="f">Název<input id="bName" placeholder="např. Asics Novablast 4" autocomplete="off"></label>
     <div class="two">
       <label class="f">Už naběháno před zapsáním (km)<input id="bStart" inputmode="decimal" placeholder="0"></label>
-      <label class="f">Životnost (km)<input id="bLimit" inputmode="numeric" placeholder="700"></label>
+      <label class="f">Předpokládám, že v nich naběhám (km)<input id="bLimit" inputmode="numeric" placeholder="700"></label>
     </div>
     <p class="hint">Běžecké boty obvykle vydrží 500–800 km. Až se k hranici přiblížíš, aplikace tě upozorní.</p>
+    <label class="f">Cena (Kč)<input id="bPrice" inputmode="numeric" placeholder="3 490"></label>
+    <p class="hint" id="bCost"></p>
+    <label class="f" id="bGearL" hidden>Boty ve Stravě<select id="bGear"></select></label>
     <label class="chk"><input type="checkbox" id="bRet"> Vyřazené, už v nich neběhám</label>
     <p class="hint" id="bInfo"></p>
     <div class="err" id="bErr"></div>
@@ -219,6 +227,8 @@
 <script src="js/poznamky.js"></script>
 <script src="js/dnes.js"></script>
 <script src="js/rok.js"></script>
+<script src="js/strava.js"></script>
+<script src="js/workout.js"></script>
 <script>OS.start();</script>
 </body>
 </html>

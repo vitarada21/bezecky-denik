@@ -22,7 +22,7 @@ const shoeCol = id => { const x = OS.SH.shoes[id]; return SHC[(x && x.c) || 0] |
 function shoeUse(r){
   const e = (r.shoes||[]).filter(x=>x && x.s); if(!e.length || !isDone(r)) return [];
   const mins = e.map(x=>x.min!=null ? x.min : (e.length===1 ? (r.actualMin||0) : 0)), tot = mins.reduce((a,b)=>a+b,0);
-  return e.map((x,i)=>({s:x.s, min:mins[i], km: e.length===1 ? (r.actualKm||0) : tot ? (r.actualKm||0)*mins[i]/tot : 0}));
+  return e.map((x,i)=>({s:x.s, min:mins[i], km: x.km!=null ? x.km : e.length===1 ? (r.actualKm||0) : tot ? (r.actualKm||0)*mins[i]/tot : 0}));
 }
 function shoeTotals(from, to){
   const m = {};
@@ -36,6 +36,18 @@ function suggestShoe(type){ // naposledy použité boty pro stejný typ trénink
   const pick = l => { for(const r of l) for(const x of r.shoes) if(act.has(x.s)) return x.s; return ''; };
   return pick(rs.filter(r=>r.type===type)) || pick(rs) || [...act][0];
 }
+const shoeForGear = g => { if(!g) return ''; const x = shoesAll().find(s=>s.stravaGear===g && !s.retired) || shoesAll().find(s=>s.stravaGear===g); return x ? x.id : ''; };
+// boty z úseků: každá skupina úseků má jedny boty, čas a km se sečtou z úseků (pohybový čas)
+function applyGroups(doc){
+  const L = doc.sv && doc.sv.laps; if(!L || !L.length || !doc.sg){ return doc; }
+  const m = {};
+  for(const g of doc.sg){ if(!g.s) continue; const t = m[g.s] || (m[g.s] = {s:g.s, min:0, km:0}); for(const i of g.l){ const l = L[i]; if(!l) continue; t.min += l[1]/60; t.km += l[0]/1000; } }
+  const out = Object.values(m).map(x=>({s:x.s, min:Math.round(x.min*10)/10, km:Math.round(x.km*100)/100}));
+  if(out.length) doc.shoes = out; else delete doc.shoes;
+  return doc;
+}
+const costKm = x => x && x.price && x.limitKm ? x.price/x.limitKm : null;
+const kc = v => nf(v, v<100 ? 2 : 0)+' Kč';
 const wearOf = (x, tot) => { const km = (x.startKm||0) + (tot ? tot.km : 0), lim = x.limitKm || 700; return {km, lim, p:km/lim, cls: km>=lim ? 'bad' : km>=lim*0.85 ? 'warn' : 'ok'}; };
 
 function stats(list){
@@ -61,12 +73,17 @@ function runRow(r, cls='run'){
   const plan = [r.plannedKm?'plán <b>'+nf(r.plannedKm)+' km</b>':'', r.plannedMin?'<b>'+esc(fdur(r.plannedMin))+'</b> min':''].filter(Boolean).join(' · ');
   const act = dn ? [r.actualKm?'<b>'+nf(r.actualKm,2)+' km</b>':'', r.actualMin?'<b>'+esc(fdur(r.actualMin))+'</b>':'', pace(r.actualMin,r.actualKm), r.avgHr?r.avgHr+' tep':''].filter(Boolean).join(' · ') : '';
   return '<button type="button" class="'+cls+(dn?' done':'')+'" data-run="'+esc(r.id)+'"><div class="day'+(r.date===t?' today':'')+'">'+DN[(d.getDay()+6)%7]+'<small>'+d.getDate()+'. '+(d.getMonth()+1)+'.</small></div><div>'
-    +'<span class="pill" style="background:'+ty[1]+'">'+ty[0]+'</span>'+(dn?'<span class="mut" style="font-size:14px;font-weight:600">Odběhnuto</span>':'<span class="mut" style="font-size:14px">Naplánováno</span>')
+    +'<span class="pill" style="background:'+ty[1]+'">'+ty[0]+'</span>'+(dn?'<span class="mut" style="font-size:14px;font-weight:600">Odběhnuto</span>':'<span class="mut" style="font-size:14px">Naplánováno</span>')+(r.sv?'<span class="stv">Strava'+(r.sv.laps&&r.sv.laps.length>1?' · '+r.sv.laps.length+' úseků':'')+'</span>':'')
     +(r.plannedText?'<div class="pt">'+esc(r.plannedText)+'</div>':'')
     +'<div class="meta">'+(plan?'<span>'+plan+'</span>':'')+(act?'<span>'+act+'</span>':'')+(r.shoes&&r.shoes.length?'<span class="shcs">'+r.shoes.filter(x=>x&&x.s).map(x=>'<span class="shc"><i style="background:'+shoeCol(x.s)+'"></i>'+esc(shoeName(x.s))+(r.shoes.length>1&&x.min?' · '+Math.round(x.min)+' min':'')+'</span>').join('')+'</span>':'')+'</div>'
     +(zt?'<div class="mz">'+(r.z||[]).map((v,i)=>'<i style="width:'+((v||0)/zt*100)+'%;background:'+ZC[i]+'"></i>').join('')+'</div>':'')
     +(r.pain?'<div class="pain">Bolest: '+esc(r.pain)+'</div>':'')
     +'</div></button>';
+}
+function othersIn(ws){ const a = ymd(ws), b = ymd(addD(ws,6)); return [...OS.others.values()].filter(r=>r.date>=a && r.date<=b).sort((x,y)=>x.date.localeCompare(y.date)); }
+function otherRow(r){
+  const d = pd(r.date), km = r.actualKm;
+  return '<button type="button" class="orow" data-run="'+esc(r.id)+'"><span class="day">'+DN[(d.getDay()+6)%7]+' <small>'+d.getDate()+'. '+(d.getMonth()+1)+'.</small></span><span><b>'+esc(r.sportName||r.sport)+'</b> <span class="mut">'+esc(r.name||'')+'</span></span><span class="mut">'+[km ? (r.sport==='Swim' ? nf(km*1000,0)+' m' : nf(km,1)+' km') : '', r.actualMin ? fmin(r.actualMin) : '', r.avgHr ? r.avgHr+' tep' : ''].filter(Boolean).join(' · ')+'</span></button>';
 }
 function alerts(s, list, cur){
   const out = [], t = todayS();
@@ -87,7 +104,7 @@ function alerts(s, list, cur){
 }
 
 function head(ri, sNow){
-  return `<header class="band" style="--mc:var(--c-beh)"><div class="wrap"><div><p class="kick">Tréninky</p><h1>${ri?(ri.days>0?ri.days+' dní do závodu':ri.days===0?'Dnes je závod':'Po závodě'):'Tréninky'}</h1><p>${esc(ri?ri.text:'Nastav si cílový závod a uvidíš odpočet.')} <button type="button" class="lnk" id="raceBtn">${ri?'upravit závod':'nastavit závod'}</button></p><div class="sub"><button type="button" data-bt="" class="${tab?'':'on'}">Týden</button><button type="button" data-bt="boty" class="${tab==='boty'?'on':''}">Boty</button></div></div>
+  return `<header class="band" style="--mc:var(--c-beh)"><div class="wrap"><div><p class="kick">Tréninky</p><h1>${ri?(ri.days>0?ri.days+' dní do závodu':ri.days===0?'Dnes je závod':'Po závodě'):'Tréninky'}</h1><p>${esc(ri?ri.text:'Nastav si cílový závod a uvidíš odpočet.')} <button type="button" class="lnk" id="raceBtn">${ri?'upravit závod':'nastavit závod'}</button></p><div class="sub"><button type="button" data-bt="" class="${tab?'':'on'}">Týden</button><button type="button" data-bt="strava" class="${tab==='strava'?'on':''}">Strava</button><button type="button" data-bt="boty" class="${tab==='boty'?'on':''}">Boty</button></div></div>
   <div class="stats"><div class="stat"><span>Tento týden</span><b>${nf(sNow.done)} <small>/ ${nf(sNow.plan)} km</small></b></div><div class="stat"><span>Celá příprava</span><b>${nf(totalKm())} <small>km</small></b></div><div class="stat"><span>Intenzita 80/20</span><b>${sNow.hp==null?'–':Math.round(100-sNow.hp)+' / '+Math.round(sNow.hp)}</b></div></div></div></header>`;
 }
 function range(){
@@ -103,20 +120,24 @@ function renderShoes(v){
   const ri = raceInfo(), sNow = stats(runsIn(mon(new Date())));
   const all = shoesAll(), [a, b, lbl] = range(), pt = shoeTotals(a, b), life = shoeTotals('', '');
   const used = Object.entries(pt).sort((x,y)=>y[1].km-x[1].km), sumMin = used.reduce((s,[,t])=>s+t.min,0), sumKm = used.reduce((s,[,t])=>s+t.km,0);
+  const save = id => { const c = costKm(OS.SH.shoes[id]); return c==null ? null : pt[id].km*c; };
+  const saveSum = used.reduce((s,[id])=>s+(save(id)||0),0), noPrice = used.filter(([id])=>save(id)==null).length;
   const missing = [...OS.runs.values()].filter(r=>isDone(r) && (!a || r.date>=a) && (!b || r.date<=b) && !(r.shoes&&r.shoes.length)).sort((x,y)=>y.date.localeCompare(x.date));
   const PER = [['tyden','Týden'],['mesic','Měsíc'],['d30','30 dní'],['rok','Letos'],['vse','Celkem'],['vlastni','Vlastní']];
-  const card = x => { const t = life[x.id], w = wearOf(x, t);
+  const card = x => { const t = life[x.id], w = wearOf(x, x.since ? shoeTotals(x.since, '')[x.id] : t), ck = costKm(x);
     return '<div class="card shcard"><div class="shtop"><i style="background:'+SHC[x.c||0]+'"></i><h3>'+esc(x.name)+'</h3><button type="button" class="lnk" data-shoe="'+esc(x.id)+'">upravit</button></div>'
       +'<div class="num">'+nf(w.km,0)+' <small>/ '+nf(w.lim,0)+' km</small></div><div class="bar wear '+w.cls+'"><i style="width:'+Math.min(100,w.p*100)+'%"></i></div>'
       +'<div class="mut">'+(w.cls==='bad' ? 'Za hranicí životnosti, zvaž nové boty.' : w.cls==='warn' ? 'Blíží se konec životnosti, zbývá asi '+nf(w.lim-w.km,0)+' km.' : 'Zbývá asi '+nf(w.lim-w.km,0)+' km.')+'</div>'
-      +'<div class="shmeta"><span><b>'+(t?t.n:0)+'</b> běhů</span><span><b>'+fmin(t?t.min:0)+'</b></span>'+(t?'<span>naposledy '+pd(t.last).getDate()+'. '+(pd(t.last).getMonth()+1)+'.</span>':'')+(x.startKm?'<span>z toho '+nf(x.startKm,0)+' km před zapsáním</span>':'')+'</div></div>'; };
+      +'<div class="shmeta"><span><b>'+(t?t.n:0)+'</b> běhů</span><span><b>'+fmin(t?t.min:0)+'</b></span>'+(t?'<span>naposledy '+pd(t.last).getDate()+'. '+(pd(t.last).getMonth()+1)+'.</span>':'')+(x.startKm?'<span>z toho '+nf(x.startKm,0)+' km '+(x.since?'ze Stravy':'před zapsáním')+'</span>':'')+'</div>'
+      +'<div class="shcost">'+(ck ? '<b>'+kc(ck)+'</b> za km · cena '+nf(x.price,0)+' Kč' : '<button type="button" class="lnk" data-shoe="'+esc(x.id)+'">doplnit cenu</button> a uvidíš cenu za km')+'</div></div>'; };
   const act = all.filter(x=>!x.retired), ret = all.filter(x=>x.retired);
   v.innerHTML = head(ri, sNow)+`<section class="wrap shv">
-   <div class="rh"><h2>Naběháno v botách</h2><button class="add" type="button" data-shoe="">+ Přidat boty</button></div>
+   <div class="rh"><h2>Naběháno v botách</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${OS.strava && OS.strava.gear.length ? '<button type="button" data-gearimp>Načíst boty ze Stravy</button>' : ''}<button class="add" type="button" data-shoe="">+ Přidat boty</button></div></div>
    <div class="per">${PER.map(([k,l])=>'<button type="button" data-per="'+k+'" class="'+(k===per?'on':'')+'">'+l+'</button>').join('')}</div>
    ${per==='vlastni'?'<div class="two prange"><label class="f">Od<input type="date" id="pFrom" value="'+pFrom+'"></label><label class="f">Do<input type="date" id="pTo" value="'+pTo+'"></label></div>':''}
    <div class="card shtab"><h3>${esc(lbl)}${a&&b?' · '+pd(a).getDate()+'. '+(pd(a).getMonth()+1)+'. – '+pd(b).getDate()+'. '+(pd(b).getMonth()+1)+'. '+pd(b).getFullYear():''}</h3>
-    ${used.length ? '<table><thead><tr><th>Boty</th><th>Běhů</th><th>Čas</th><th>Km</th><th class="shpc">Podíl času</th></tr></thead><tbody>'+used.map(([id,t])=>'<tr><td><span class="shc"><i style="background:'+shoeCol(id)+'"></i>'+esc(shoeName(id))+'</span></td><td>'+t.n+'</td><td>'+fmin(t.min)+'</td><td>'+nf(t.km)+'</td><td class="shpc"><div class="bar"><i style="width:'+(sumMin?t.min/sumMin*100:0)+'%;background:'+shoeCol(id)+'"></i></div><small>'+(sumMin?Math.round(t.min/sumMin*100):0)+' %</small></td></tr>').join('')+'</tbody><tfoot><tr><td>Celkem</td><td>'+used.reduce((s,[,t])=>s+t.n,0)+'</td><td>'+fmin(sumMin)+'</td><td>'+nf(sumKm)+'</td><td class="shpc"></td></tr></tfoot></table>'
+    ${used.length ? '<table><thead><tr><th>Boty</th><th>Běhů</th><th>Čas</th><th>Km</th><th>Odložit</th><th class="shpc">Podíl času</th></tr></thead><tbody>'+used.map(([id,t])=>'<tr><td><span class="shc"><i style="background:'+shoeCol(id)+'"></i>'+esc(shoeName(id))+'</span></td><td>'+t.n+'</td><td>'+fmin(t.min)+'</td><td>'+nf(t.km)+'</td><td>'+(save(id)==null?'<span class="mut">bez ceny</span>':kc(save(id)))+'</td><td class="shpc"><div class="bar"><i style="width:'+(sumMin?t.min/sumMin*100:0)+'%;background:'+shoeCol(id)+'"></i></div><small>'+(sumMin?Math.round(t.min/sumMin*100):0)+' %</small></td></tr>').join('')+'</tbody><tfoot><tr><td>Celkem</td><td>'+used.reduce((s,[,t])=>s+t.n,0)+'</td><td>'+fmin(sumMin)+'</td><td>'+nf(sumKm)+'</td><td>'+kc(saveSum)+'</td><td class="shpc"></td></tr></tfoot></table>'
+      +'<div class="save"><span>Na nové boty si za toto období odlož</span><b>'+kc(saveSum)+'</b><small>'+nf(sumKm,1)+' km × cena za km jednotlivých bot'+(noPrice?' · u '+noPrice+' bot chybí cena, nejsou započtené':'')+'</small></div>'
       : '<p class="mut">'+(all.length ? 'V tomto období nemáš u žádného tréninku zapsané boty.' : 'Přidej svoje boty a pak je u každého tréninku vyber. Tady uvidíš, kolik jsi v kterých naběhal.')+'</p>'}
     ${missing.length && all.length ? '<p class="hint shmiss">'+missing.length+' '+(missing.length===1?'trénink':missing.length<5?'tréninky':'tréninků')+' v tomto období nemá zapsané boty. <button type="button" class="lnk" data-run="'+esc(missing[0].id)+'">doplnit nejnovější</button></p>' : ''}
     <p class="hint">Km se u tréninku ve více botách rozpočítají podle minut.</p></div>
@@ -130,11 +151,14 @@ document.addEventListener('click', e=>{
   const bt = e.target.closest('[data-bt]'); if(bt){ tab = bt.dataset.bt; OS.setSub(tab); OS.render(); return; }
   const pe = e.target.closest('[data-per]'); if(pe){ per = pe.dataset.per; OS.render(); return; }
   const sh = e.target.closest('[data-shoe]'); if(sh){ openShoe(sh.dataset.shoe || null); return; }
+  if(e.target.closest('[data-gearimp]')){ importGear(); return; }
 });
 
 function render(v, sub){
-  if(sub==='boty') tab = 'boty'; else if(OS.cur==='treninky') tab = '';
+  if(sub && sub.startsWith('t-') && OS.workout){ tab = ''; return OS.workout.render(v, sub.slice(2)); }
+  if(sub==='boty' || sub==='strava') tab = sub; else if(OS.cur==='treninky') tab = '';
   if(tab==='boty') return renderShoes(v);
+  if(tab==='strava'){ const ri = raceInfo(), sNow = stats(runsIn(mon(new Date()))); v.innerHTML = head(ri, sNow)+'<section class="wrap shv">'+OS.strava.renderImport()+'</section>'; $('#raceBtn').onclick = openRace; return; }
   const ri = raceInfo(), sNow = stats(runsIn(mon(new Date())));
   const list = runsIn(week), s = stats(list), cur = ymd(week)===ymd(mon(new Date()));
   // trend
@@ -149,7 +173,8 @@ function render(v, sub){
   <section class="wk wrap">
    <div class="nav"><h2>${(cur?'Tento týden · ':'')+wkLabel(week)}</h2><button id="prev" type="button" aria-label="Předchozí týden">‹</button><button id="today" type="button">Dnes</button><button id="next" type="button" aria-label="Další týden">›</button></div>
    <div class="runs"><div class="rh"><h2>Tréninky týdne</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="add" id="addBtn" type="button">+ Přidat trénink</button></div></div>
-   <div id="runList">${list.length ? list.map(r=>runRow(r)).join('') : '<div class="empty">V tomto týdnu zatím nejsou žádné tréninky. Přidej je z plánu Kiprun Pacer.</div>'}</div></div>
+   <div id="runList">${list.length ? list.map(r=>runRow(r)).join('') : '<div class="empty">V tomto týdnu zatím nejsou žádné tréninky. Přidej je z plánu Kiprun Pacer nebo ze Stravy.</div>'}</div>
+   ${othersIn(week).length ? '<div class="oth"><h3>Další sporty</h3>'+othersIn(week).map(otherRow).join('')+'</div>' : ''}</div>
    <h2 class="sh">Vyhodnocení týdne</h2>
    <div class="grid">
     <div class="card"><h3>Objem</h3><div class="num">${nf(s.done)} <small>/ ${nf(s.plan)} km</small></div><div class="bar"><i style="background:var(--track);width:${s.plan?Math.min(100,s.done/s.plan*100):0}%"></i></div><div class="mut">${s.plan?'Splněno '+Math.round(s.done/s.plan*100)+' % plánu':'Plán zatím prázdný'}</div></div>
@@ -172,7 +197,7 @@ function render(v, sub){
   $('#raceBtn').onclick = openRace;
   $('#chart').onclick = e=>{ const c = e.target.closest('.col'); if(c){ week = pd(c.dataset.w); render(v); scrollTo({top:0,behavior:'smooth'}); } };
 }
-document.addEventListener('click', e=>{ const b = e.target.closest('[data-run]'); if(b) openEd(OS.runs.get(b.dataset.run)); });
+document.addEventListener('click', e=>{ const b = e.target.closest('[data-run]'); if(!b) return; const id = b.dataset.run, r = OS.runs.get(id) || OS.others.get(id); if(r && (r.sv || r.sport)) OS.go('treninky', 't-'+id); else openEd(r); });
 
 /* --- editor --- */
 const F = {date:$('#fDate'),plan:$('#fPlan'),pkm:$('#fPKm'),pmin:$('#fPMin'),km:$('#fKm'),min:$('#fMin'),hr:$('#fHr'),feel:$('#fFeel'),pain:$('#fPain')};
@@ -191,8 +216,10 @@ function openEd(r, date){
   Z.forEach((z,i)=>z.value = (r.z&&r.z[i]!=null) ? fdur(r.z[i]) : '');
   F.feel.value = r.feel||''; F.pain.value = r.pain||'';
   const recent = !editing || !isDone(r) || r.date >= ymd(addD(new Date(),-3));
-  rowsSh = r.shoes && r.shoes.length ? r.shoes.map(x=>({s:x.s, min:x.min!=null && r.shoes.length>1 ? fdur(x.min) : (x.min!=null && x.min!==r.actualMin ? fdur(x.min) : '')})) : [{s: recent ? suggestShoe(r.type||'easy') : '', min:''}];
-  shRows();
+  const lapMode = !!(r.sv && r.sv.laps && r.sv.laps.length);
+  $('#fShoes').hidden = lapMode; $('#shHint').innerHTML = lapMode ? 'Boty se u tohoto tréninku přiřazují k úsekům v <button type="button" class="lnk" data-go="treninky" data-sub="t-'+esc(editing)+'">detailu tréninku</button>.' : '';
+  rowsSh = lapMode ? [] : r.shoes && r.shoes.length ? r.shoes.map(x=>({s:x.s, min:x.min!=null && r.shoes.length>1 ? fdur(x.min) : (x.min!=null && x.min!==r.actualMin ? fdur(x.min) : '')})) : [{s: recent ? suggestShoe(r.type||'easy') : '', min:''}];
+  if(!lapMode) shRows();
   $('#delBtn').style.display = editing ? '' : 'none'; $('#delBtn').textContent = 'Smazat'; $('#delBtn').dataset.c = '';
   $('#edErr').textContent = ''; $('#saveBtn').disabled = false; $('#saveBtn').textContent = 'Uložit';
   hints(); OS.openOv('#ov');
@@ -205,7 +232,7 @@ function shRows(){
     +'<button type="button" class="lnk" id="shAdd">+ Běžel jsem ve více botách</button>';
   shHint();
 }
-function shHint(){
+function shHint(){ if($('#fShoes').hidden) return;
   const m = dur(F.min.value), mins = rowsSh.map(x=>dur(x.min)), filled = mins.filter(x=>x!=null), sum = filled.reduce((a,b)=>a+b,0);
   let h = rowsSh.length>1 ? 'U každých bot napiš minuty. Jedno políčko můžeš nechat prázdné, dopočítá se ze zbytku času.' : 'Minuty nech prázdné, pokud jsi v botách běžel celý trénink.';
   if(rowsSh.length>1 && m && sum > m + 1) h = 'Součet minut v botách ('+fdur(sum)+') je víc než čas tréninku.';
@@ -252,12 +279,13 @@ $('#ed').addEventListener('submit', e=>{
   if(!F.date.value){ $('#edErr').textContent = 'Vyplň datum.'; return; }
   const old = editing ? OS.runs.get(editing) : null;
   const id = editing || ('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-  const zs = Z.map(z=>dur(z.value)), sd = shoesDoc(dur(F.min.value));
+  const zs = Z.map(z=>dur(z.value)), sd = (OS.runs.get(editing)||{}).sv ? {shoes:null} : shoesDoc(dur(F.min.value));
   if(sd.err){ $('#edErr').textContent = sd.err; return; }
   const doc = {date:F.date.value, type:document.querySelector('input[name=type]:checked').value, plannedText:F.plan.value.trim(), plannedKm:num(F.pkm.value), plannedMin:dur(F.pmin.value),
     actualKm:num(F.km.value), actualMin:dur(F.min.value), avgHr:num(F.hr.value), z:zs.some(x=>x!=null)?zs:null, feel:F.feel.value.trim(), pain:F.pain.value.trim(),
     created:old?.created||Date.now(), updated:Date.now()};
-  if(sd.shoes) doc.shoes = sd.shoes;
+  if(old && old.sv){ doc.sv = old.sv; doc.sg = old.sg; doc.strava = old.strava; applyGroups(doc); }
+  else if(sd.shoes) doc.shoes = sd.shoes;
   OS.D.runs[id] = doc; week = mon(pd(doc.date)); OS.saveRuns(); OS.closeOv(); OS.render();
 });
 $('#delBtn').addEventListener('click', e=>{
@@ -271,6 +299,9 @@ function openShoe(id){
   editShoe = id; const x = id ? OS.SH.shoes[id] : {name:'', startKm:0, limitKm:700, retired:false};
   $('#bTitle').textContent = id ? 'Boty' : 'Nové boty';
   $('#bName').value = x.name||''; $('#bStart').value = x.startKm ? nf(x.startKm) : ''; $('#bLimit').value = x.limitKm||700; $('#bRet').checked = !!x.retired; $('#bErr').textContent = '';
+  $('#bPrice').value = x.price ? nf(x.price,0) : ''; costHint();
+  const g = (OS.strava && OS.strava.gear) || []; $('#bGearL').hidden = !g.length;
+  $('#bGear').innerHTML = '<option value="">— nepropojeno —</option>'+g.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===x.stravaGear?' selected':'')+'>'+esc(s.name)+' ('+nf(s.km,0)+' km ve Stravě)</option>').join('');
   const n = id ? [...OS.runs.values()].filter(r=>(r.shoes||[]).some(s=>s.s===id)).length : 0;
   $('#bDel').style.display = id ? '' : 'none'; $('#bDel').disabled = n>0; $('#bDel').title = n ? 'Boty jsou zapsané u '+n+' tréninků. Místo smazání je vyřaď.' : '';
   $('#bInfo').textContent = n ? 'Zapsané u '+n+' tréninků. Smazat jdou jen boty bez tréninků, ostatní stačí vyřadit.' : '';
@@ -278,17 +309,25 @@ function openShoe(id){
 }
 $('#bf').addEventListener('submit', e=>{
   e.preventDefault(); const n = $('#bName').value.trim(); if(!n){ $('#bErr').textContent = 'Napiš název bot.'; return; }
-  const d = {name:n, startKm:num($('#bStart').value)||0, limitKm:num($('#bLimit').value)||700, retired:$('#bRet').checked};
+  const d = {name:n, startKm:num($('#bStart').value)||0, limitKm:num($('#bLimit').value)||700, retired:$('#bRet').checked, price:num(String($('#bPrice').value).replace(/\s/g,''))||null, stravaGear:$('#bGear').value||null};
   if(editShoe) OS.SH.shoes[editShoe] = {...OS.SH.shoes[editShoe], ...d, updated:Date.now()}; else newShoe(n, d);
   OS.saveShoes(); OS.closeOv(); OS.render(); OS.toast('Boty uloženy.');
 });
 $('#bDel').addEventListener('click', ()=>{ const id = editShoe, before = OS.clone(OS.SH.shoes[id]); OS.SH.shoes[id] = {deleted:true, updated:Date.now()}; OS.saveShoes(); OS.closeOv(); OS.render(); OS.toast('Boty smazány', ()=>{ OS.SH.shoes[id] = {...before, updated:Date.now()}; OS.saveShoes(); OS.render(); }); });
 
+function costHint(){ const p = num(String($('#bPrice').value).replace(/\s/g,'')), l = num($('#bLimit').value)||700; $('#bCost').textContent = p ? 'Jeden kilometr tě v nich vyjde na '+kc(p/l)+'.' : 'Zadej cenu a aplikace spočítá, kolik tě stojí jeden kilometr.'; }
+['#bPrice','#bLimit'].forEach(q=>$(q).addEventListener('input', costHint));
+function importGear(){ // boty ze Stravy, které ještě nejsou v aplikaci
+  const g = (OS.strava && OS.strava.gear) || [], have = new Set(shoesAll().map(x=>x.stravaGear).filter(Boolean)); let n = 0;
+  for(const s of g){ if(have.has(s.id)) continue; newShoe(s.name, {startKm:s.km, retired:s.retired, stravaGear:s.id, since:todayS()}); n++; }
+  OS.render(); OS.toast(n ? 'Přidáno '+n+' bot ze Stravy. Doplň u nich cenu a předpokládaný nájezd.' : 'Všechny boty ze Stravy už v aplikaci máš.');
+}
+
 /* --- závod --- */
 function openRace(){ const s = OS.race; $('#rName').value = s.raceName||''; $('#rDate').value = s.raceDate||''; $('#rGoal').value = s.raceGoal||''; OS.openOv('#ovR'); }
 $('#rf').addEventListener('submit', e=>{ e.preventDefault(); OS.D.settings = {raceName:$('#rName').value.trim(), raceDate:$('#rDate').value, raceGoal:$('#rGoal').value.trim(), updated:Date.now()}; OS.saveRuns(); OS.closeOv(); OS.render(); });
 
-const api = {render, openEd, stats, runsIn, isDone, runRow, raceInfo, fmin, shoeTotals, shoeName, shoesAll, suggestShoe, wearOf};
+const api = {render, openEd, stats, runsIn, isDone, runRow, raceInfo, fmin, shoeTotals, shoeName, shoeCol, shoesAll, suggestShoe, shoeForGear, applyGroups, wearOf, costKm, kc, TYPES, head:()=>head(raceInfo(), stats(runsIn(mon(new Date())))), openRace:()=>openRace()};
 OS.mods.treninky = api;
 return api;
 })();

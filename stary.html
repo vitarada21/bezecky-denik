@@ -400,7 +400,7 @@ $('#ed').addEventListener('submit', async e=>{
     actualKm:num(F.km.value), actualMin:dur(F.min.value), avgHr:num(F.hr.value), z:zs.some(v=>v!=null)?zs:null, feel:F.feel.value.trim(), pain:F.pain.value.trim(),
     created:old?.created||Date.now(), updated:Date.now()};
   $('#saveBtn').disabled = true; $('#saveBtn').textContent = 'Ukládám…';
-  if(old && old.shoes) doc.shoes = old.shoes; // boty zapisuje nová verze, tady je jen zachováme
+  const prev = D.runs[id]; if(prev && !prev.deleted) for(const k of Object.keys(prev)) if(!(k in doc)) doc[k] = prev[k]; // údaje z nové verze (boty, Strava) zachovat
   D.runs[id] = doc; local(); week = mon(pd(doc.date)); closeOv(); render(); queueSync();
 });
 $('#delBtn').addEventListener('click', async e=>{
@@ -438,7 +438,7 @@ const ls = {get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, s
 const blank = () => ({v:1, runs:{}, settings:{}});
 const parse = t => { try{ const o = JSON.parse(t); return {v:1, runs:o.runs||{}, settings:o.settings||{}}; }catch(e){ return blank(); } };
 let D = parse(ls.get(K.data)||'{}');
-function apply(){ S.runs.clear(); for(const [id,r] of Object.entries(D.runs)) if(!r.deleted) S.runs.set(id,{...r,id}); S.set = {...D.settings}; }
+function apply(){ S.runs.clear(); for(const [id,r] of Object.entries(D.runs)) if(!r.deleted && !r.sport) S.runs.set(id,{...r,id}); S.set = {...D.settings}; }
 function local(){ ls.set(K.data, JSON.stringify(D)); apply(); }
 function merge(remote, mine){
   const out = {v:1, runs:{...remote.runs}, settings:remote.settings||{}}; let push = false;
