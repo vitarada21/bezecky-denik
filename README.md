@@ -4,7 +4,7 @@ Osobní systém v prohlížeči: tréninky, plán roku, deník, poznámky a cel�
 
 ## Moduly
 
-- **Dnes** – pás aktuálního týdne, dnešní trénink, otázka dne do deníku, rychlá poznámka, cíle a týdenní revize. Pořadí karet se mění podle denní doby (ráno trénink, večer deník).
+- **Dnes** – dny do závodu a km za týden, pás aktuálního týdne s tečkami (běh oranžová, plavání modrá, kolo zelená, posilovna žlutá, ostatní sporty šedá, deník fialová), karta Tvůj týden, otázka dne do deníku, rychlá poznámka a týdenní revize. Pořadí karet se mění podle denní doby.
 - **Tréninky** – původní Běžecký deník: tréninky z plánu Kiprun Pacer, zóny Z1–Z5, hlídání 80/20, vývoj po týdnech, odpočet do závodu.
   Ke každému tréninku vybereš boty (i víc párů s minutami v každém). Záložka Boty ukáže, kolik jsi v kterých naběhal za týden, měsíc, rok nebo vlastní období, a hlídá životnost bot. U bot zadáš cenu a předpokládaný nájezd, aplikace spočítá cenu za kilometr a za zvolené období, kolik si odložit na nové boty. Seznam bot je v gistu v souboru `boty.json`.
 - **Posilovna** (Tréninky → Posilovna) – jednoduchý zápis posilování: cviky, série, kg a opakování, vedle toho čísla z minula, pauza mezi sériemi, rutiny, rekordy a vývoj u každého cviku. Data jsou v šifrované části.

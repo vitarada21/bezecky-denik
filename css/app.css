@@ -613,7 +613,7 @@ body:not(.unl) .lockb{display:none}
 @media(max-width:600px){.gr{gap:4px 16px}.gr b{font-size:15px}.gr>span:not(.mut){min-width:0}.gp{height:120px}}
 
 /* posilovna */
-.wd .dots i.dg{background:var(--c-gym)}
+.wd .dots i.dg{background:#e19b06}.wd .dots i.ds{background:#2f7de1}.wd .dots i.dk{background:#1fa463}.wd .dots i.dx{background:#8d8d95}
 .stnew.gnow{border-left-color:var(--c-gym);margin:0 0 18px}.wrap>.stnew.gnow{margin-top:14px}
 .gstart{width:100%;max-width:420px;min-height:54px;font-size:17px;margin-bottom:22px}
 .grt{display:flex;flex-direction:column;gap:6px}.grt h3{font-size:16px;color:var(--ink);margin:0}.grt p{margin:0;font-size:14px}.grt .acts{margin-top:auto;padding-top:8px}
