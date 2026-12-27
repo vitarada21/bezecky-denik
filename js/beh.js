@@ -81,6 +81,12 @@ function runRow(r, cls='run'){
     +'</div></button>';
 }
 function othersIn(ws){ const a = ymd(ws), b = ymd(addD(ws,6)); return [...OS.others.values()].filter(r=>r.date>=a && r.date<=b).sort((x,y)=>x.date.localeCompare(y.date)); }
+// posilovna z aplikace + sporty ze Stravy; stejné posilování ze Stravy se neukazuje dvakrát, jen se z něj vezme tep
+function othersHtml(ws){
+  const st = othersIn(ws), g = OS.gym.inRange(ymd(ws), ymd(addD(ws,6))).sort((a,b)=>a.start-b.start), used = new Set();
+  const rows = g.map(w=>{ const m = st.find(r=>r.sport==='WeightTraining' && r.date===w.date && !used.has(r.id)); if(m) used.add(m.id); return [w.date, OS.gym.row(w, m && m.avgHr)]; }).concat(st.filter(r=>!used.has(r.id)).map(r=>[r.date, otherRow(r)])).sort((a,b)=>a[0].localeCompare(b[0]));
+  return rows.length ? '<div class="oth"><h3>Další sporty</h3>'+rows.map(x=>x[1]).join('')+'</div>' : '';
+}
 function otherRow(r){
   const d = pd(r.date), km = r.actualKm;
   return '<button type="button" class="orow" data-run="'+esc(r.id)+'"><span class="day">'+DN[(d.getDay()+6)%7]+' <small>'+d.getDate()+'. '+(d.getMonth()+1)+'.</small></span><span><b>'+esc(r.sportName||r.sport)+'</b> <span class="mut">'+esc(r.name||'')+'</span></span><span class="mut">'+[km ? (r.sport==='Swim' ? nf(km*1000,0)+' m' : nf(km,1)+' km') : '', r.actualMin ? fmin(r.actualMin) : '', r.avgHr ? r.avgHr+' tep' : ''].filter(Boolean).join(' · ')+'</span></button>';
@@ -103,8 +109,9 @@ function alerts(s, list, cur){
   return out.map(a=>'<div class="alert '+a[0]+'"><strong>'+esc(a[1])+'</strong>'+esc(a[2])+'</div>').join('');
 }
 
+const tabsHtml = t => [['','Týden'],['posilovna','Posilovna'],['strava','Strava'],['boty','Boty']].map(([k,l])=>'<button type="button" data-bt="'+k+'" class="'+(t===k?'on':'')+'">'+l+'</button>').join('');
 function head(ri, sNow){
-  return `<header class="band" style="--mc:var(--c-beh)"><div class="wrap"><div><p class="kick">Tréninky</p><h1>${ri?(ri.days>0?ri.days+' dní do závodu':ri.days===0?'Dnes je závod':'Po závodě'):'Tréninky'}</h1><p>${esc(ri?ri.text:'Nastav si cílový závod a uvidíš odpočet.')} <button type="button" class="lnk" id="raceBtn">${ri?'upravit závod':'nastavit závod'}</button></p><div class="sub"><button type="button" data-bt="" class="${tab?'':'on'}">Týden</button><button type="button" data-bt="strava" class="${tab==='strava'?'on':''}">Strava</button><button type="button" data-bt="boty" class="${tab==='boty'?'on':''}">Boty</button></div></div>
+  return `<header class="band" style="--mc:var(--c-beh)"><div class="wrap"><div><p class="kick">Tréninky</p><h1>${ri?(ri.days>0?ri.days+' dní do závodu':ri.days===0?'Dnes je závod':'Po závodě'):'Tréninky'}</h1><p>${esc(ri?ri.text:'Nastav si cílový závod a uvidíš odpočet.')} <button type="button" class="lnk" id="raceBtn">${ri?'upravit závod':'nastavit závod'}</button></p><div class="sub">${tabsHtml(tab)}</div></div>
   <div class="stats"><div class="stat"><span>Tento týden</span><b>${nf(sNow.done)} <small>/ ${nf(sNow.plan)} km</small></b></div><div class="stat"><span>Celá příprava</span><b>${nf(totalKm(),0)} <small>km</small></b></div><div class="stat"><span>Intenzita 80/20</span><b>${sNow.hp==null?'–':Math.round(100-sNow.hp)+' / '+Math.round(sNow.hp)}</b></div></div></div></header>`;
 }
 function range(){
@@ -156,6 +163,7 @@ document.addEventListener('click', e=>{
 
 function render(v, sub){
   if(sub && sub.startsWith('t-') && OS.workout){ tab = ''; return OS.workout.render(v, sub.slice(2)); }
+  if(sub && sub.startsWith('posilovna')){ tab = 'posilovna'; return OS.gym.render(v, sub.slice(10)); }
   if(sub==='boty' || sub==='strava') tab = sub; else if(OS.cur==='treninky') tab = '';
   if(tab==='boty') return renderShoes(v);
   if(tab==='strava'){ const ri = raceInfo(), sNow = stats(runsIn(mon(new Date()))); v.innerHTML = head(ri, sNow)+'<section class="wrap shv">'+OS.strava.renderImport()+'</section>'; $('#raceBtn').onclick = openRace; return; }
@@ -174,7 +182,7 @@ function render(v, sub){
    <div class="nav"><h2>${(cur?'Tento týden · ':'')+wkLabel(week)}</h2><button id="prev" type="button" aria-label="Předchozí týden">‹</button><button id="today" type="button">Dnes</button><button id="next" type="button" aria-label="Další týden">›</button></div>
    <div class="runs"><div class="rh"><h2>Tréninky týdne</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="add" id="addBtn" type="button">+ Přidat trénink</button></div></div>
    <div id="runList">${list.length ? list.map(r=>runRow(r)).join('') : '<div class="empty">V tomto týdnu zatím nejsou žádné tréninky. Přidej je z plánu Kiprun Pacer nebo ze Stravy.</div>'}</div>
-   ${othersIn(week).length ? '<div class="oth"><h3>Další sporty</h3>'+othersIn(week).map(otherRow).join('')+'</div>' : ''}</div>
+   ${othersHtml(week)}</div>
    <h2 class="sh">Vyhodnocení týdne</h2>
    <div class="grid">
     <div class="card"><h3>Objem</h3><div class="num">${nf(s.done)} <small>/ ${nf(s.plan)} km</small></div><div class="bar"><i style="background:var(--track);width:${s.plan?Math.min(100,s.done/s.plan*100):0}%"></i></div><div class="mut">${s.plan?'Splněno '+Math.round(s.done/s.plan*100)+' % plánu':'Plán zatím prázdný'}</div></div>
@@ -327,7 +335,7 @@ function importGear(){ // boty ze Stravy, které ještě nejsou v aplikaci
 function openRace(){ const s = OS.race; $('#rName').value = s.raceName||''; $('#rDate').value = s.raceDate||''; $('#rGoal').value = s.raceGoal||''; OS.openOv('#ovR'); }
 $('#rf').addEventListener('submit', e=>{ e.preventDefault(); OS.D.settings = {raceName:$('#rName').value.trim(), raceDate:$('#rDate').value, raceGoal:$('#rGoal').value.trim(), updated:Date.now()}; OS.saveRuns(); OS.closeOv(); OS.render(); });
 
-const api = {render, openEd, stats, runsIn, isDone, runRow, raceInfo, fmin, shoeTotals, shoeName, shoeCol, shoesAll, suggestShoe, shoeForGear, applyGroups, wearOf, costKm, kc, TYPES, head:()=>head(raceInfo(), stats(runsIn(mon(new Date())))), openRace:()=>openRace()};
+const api = {tabs:tabsHtml, DN, render, openEd, stats, runsIn, isDone, runRow, raceInfo, fmin, shoeTotals, shoeName, shoeCol, shoesAll, suggestShoe, shoeForGear, applyGroups, wearOf, costKm, kc, TYPES, head:()=>head(raceInfo(), stats(runsIn(mon(new Date())))), openRace:()=>openRace()};
 OS.mods.treninky = api;
 return api;
 })();

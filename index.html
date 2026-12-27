@@ -181,12 +181,16 @@
   </form>
 </div>
 
+<!-- pauza mezi sériemi -->
+<div id="rest" hidden role="timer" aria-label="Pauza"><span>Pauza</span><b id="restT">2:00</b><button type="button" data-rplus>+30 s</button><button type="button" data-rskip>Přeskočit</button></div>
+
 <!-- rychlé přidání -->
 <div class="ov" id="ovQ" role="dialog" aria-modal="true" aria-labelledby="qTitle">
   <div class="sheet" style="max-width:520px">
     <h2 id="qTitle">Přidat</h2>
     <div class="qa">
       <button type="button" data-q="run" style="--mc:var(--c-beh)"><i>+</i><b>Trénink</b><span>Zapsat běh na dnešek</span></button>
+      <button type="button" data-q="gym" style="--mc:var(--c-gym)"><i>+</i><b>Posilovna</b><span>Série, váhy a opakování</span></button>
       <button type="button" data-q="jr" style="--mc:var(--c-denik)"><i>+</i><b>Zápis do deníku</b><span>Otázka dne a volný text</span></button>
       <button type="button" data-q="ev" style="--mc:var(--c-rok)"><i>+</i><b>Událost</b><span>Do velkého kalendáře</span></button>
       <button type="button" data-q="note" style="--mc:var(--c-pozn)"><i>+</i><b>Poznámka</b><span>Rychlý zápis níže</span></button>
@@ -222,6 +226,7 @@
 <script src="js/otazky.js"></script>
 <script src="js/core.js"></script>
 <script src="js/beh.js"></script>
+<script src="js/posilovna.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/denik.js"></script>
 <script src="js/poznamky.js"></script>

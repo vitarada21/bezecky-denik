@@ -7,6 +7,7 @@ Osobní systém v prohlížeči: tréninky, plán roku, deník, poznámky a cel�
 - **Dnes** – pás aktuálního týdne, dnešní trénink, otázka dne do deníku, rychlá poznámka, cíle a týdenní revize. Pořadí karet se mění podle denní doby (ráno trénink, večer deník).
 - **Tréninky** – původní Běžecký deník: tréninky z plánu Kiprun Pacer, zóny Z1–Z5, hlídání 80/20, vývoj po týdnech, odpočet do závodu.
   Ke každému tréninku vybereš boty (i víc párů s minutami v každém). Záložka Boty ukáže, kolik jsi v kterých naběhal za týden, měsíc, rok nebo vlastní období, a hlídá životnost bot. U bot zadáš cenu a předpokládaný nájezd, aplikace spočítá cenu za kilometr a za zvolené období, kolik si odložit na nové boty. Seznam bot je v gistu v souboru `boty.json`.
+- **Posilovna** (Tréninky → Posilovna) – jednoduchý zápis posilování: cviky, série, kg a opakování, vedle toho čísla z minula, pauza mezi sériemi, rutiny, rekordy a vývoj u každého cviku. Data jsou v šifrované části.
 - **Plán** – plánovač roku 2027: průvodce v 8 krocích, přehled cílů, revize a souhrn k tisku. Cíl může brát pokrok automaticky z dat (km za týden, tréninky za týden, km za rok, zápisy v deníku). Týdenní revize ukazuje i týden v systému: tréninky, deník a poznámky k roztřídění.
 - **Deník** – na každý den jedna otázka (366 otázek, každý měsíc má své téma), volný text a energie 1–10. Přejetím prstem se přepíná mezi dny, režim psaní skryje vše ostatní.
 - **Poznámky** – rychlý zápis odkudkoli (tlačítko +), štítky, vyhledávání, propojení s oblastmi a cíli, formátování a odkazy mezi poznámkami: `[[Název poznámky]]`. U každé poznámky vidíš, které poznámky na ni odkazují.
@@ -31,7 +32,7 @@ Tréninky jsou za zámkem v aplikaci, ale uložené zůstávají nešifrované, 
 
 ## Vzhled a offline
 
-V Nastavení → Vzhled zvolíš světlý, tmavý nebo podle systému. Aplikace funguje i bez signálu: zobrazí se poslední načtená verze a změny se odešlou, až budeš online.
+V Nastavení → Vzhled zvolíš světlý, tmavý nebo podle systému. Aplikace se otevře i bez internetu a všechno v ní zapíšeš. Zápisy zůstanou v zařízení a do gistu se odešlou samy, jakmile bude aplikace otevřená a online. Bez internetu nefunguje jen Strava. Na každém zařízení je potřeba aplikaci jednou otevřít online.
 
 ## Strava (volitelné)
 
@@ -81,4 +82,4 @@ Původní Běžecký deník je dál na adrese `stary.html` a používá stejná 
 
 ## Struktura
 
-Statická stránka bez serveru: `index.html`, styly v `css/app.css`, moduly v `js/` (`core.js` ukládání, šifrování, synchronizace a navigace; `beh.js`, `plan.js`, `denik.js`, `poznamky.js`, `dnes.js`, `rok.js`, `strava.js`, `workout.js`; `otazky.js` otázky do deníku) offline režim v `sw.js` a Strava server ve `strava/`.
+Statická stránka bez serveru: `index.html`, styly v `css/app.css`, moduly v `js/` (`core.js` ukládání, šifrování, synchronizace a navigace; `beh.js`, `posilovna.js`, `plan.js`, `denik.js`, `poznamky.js`, `dnes.js`, `rok.js`, `strava.js`, `workout.js`; `otazky.js` otázky do deníku) offline režim v `sw.js` a Strava server ve `strava/`.

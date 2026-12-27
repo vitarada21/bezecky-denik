@@ -7,8 +7,8 @@ function greet(h){ return h<5 ? 'Dobrou noc' : h<10 ? 'Dobré ráno' : h<18 ? 'D
 function weekStrip(){
   const B = OS.beh, m = mon(new Date()), t = todayS();
   return '<div class="weekstrip">'+[0,1,2,3,4,5,6].map(i=>{ const d = ymd(addD(m,i)), rs = [...OS.runs.values()].filter(r=>r.date===d);
-    const done = rs.some(B.isDone), plan = rs.length && !done, jr = OS.V && OS.V.journal[d] && (OS.V.journal[d].text||'').trim();
-    return '<button type="button" class="wd'+(d===t?' tdy':'')+(d>t?' fut':'')+'" data-day="'+d+'" aria-label="'+esc(longDate(pd(d)))+'"><span>'+DN[i]+'</span><b>'+pd(d).getDate()+'</b><span class="dots">'+(done?'<i class="dr"></i>':plan?'<i class="dp"></i>':'')+(jr?'<i class="dj"></i>':'')+'</span></button>'; }).join('')+'</div>';
+    const gym = OS.gym.inRange(d,d).length, done = rs.some(B.isDone), plan = rs.length && !done, jr = OS.V && OS.V.journal[d] && (OS.V.journal[d].text||'').trim();
+    return '<button type="button" class="wd'+(d===t?' tdy':'')+(d>t?' fut':'')+'" data-day="'+d+'" aria-label="'+esc(longDate(pd(d)))+'"><span>'+DN[i]+'</span><b>'+pd(d).getDate()+'</b><span class="dots">'+(done?'<i class="dr"></i>':plan?'<i class="dp"></i>':'')+(gym?'<i class="dg"></i>':'')+(jr?'<i class="dj"></i>':'')+'</span></button>'; }).join('')+'</div>';
 }
 function cards(){
   const B = OS.beh, t = todayS(), now = new Date();
@@ -43,7 +43,7 @@ function render(v){
   const streak = OS.V ? (()=>{ let n = 0, d = new Date(); if(!((OS.V.journal[ymd(d)]||{}).text||'').trim()) d = addD(d,-1); while(((OS.V.journal[ymd(d)]||{}).text||'').trim()){ n++; d = addD(d,-1); } return n; })() : null;
   v.innerHTML = `<header class="band" style="--mc:var(--c-dnes)"><div class="wrap"><div><p class="kick">${greet(h)}</p><h1>${esc(longDate(now))}</h1>${ri?'<p>'+esc(ri.text)+'</p>':''}</div>
     <div class="stats">${ri&&ri.days>=0?'<div class="stat"><span>Do závodu</span><b>'+ri.days+' <small>dní</small></b></div>':''}<div class="stat"><span>Týden</span><b>${nf(s.done)} <small>km</small></b></div>${streak!=null?'<div class="stat"><span>Deník v řadě</span><b>'+streak+' <small>dní</small></b></div>':''}</div></div></header>
-    ${OS.strava ? OS.strava.banner() : ''}<div class="wrap">${weekStrip()}</div>
+    ${OS.gym.banner()}${OS.strava ? OS.strava.banner() : ''}<div class="wrap">${weekStrip()}</div>
     <div class="wrap today">${order.map(col=>'<div class="col">'+col.map(k=>c[k]).join('')+'</div>').join('')}</div>`;
 }
 document.addEventListener('click', e=>{

@@ -61,9 +61,9 @@ const ITER = 310000;
 async function derive(pw, salt){ const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:ITER, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, true, ['encrypt','decrypt']); }
 async function seal(key, saltB64, obj){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(obj)))); return {v:1, alg:'AES-GCM-256, PBKDF2-SHA256 '+ITER, salt:saltB64, iv:b64(iv), ct:b64(ct)}; }
 async function unseal(key, box){ const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:ub64(box.iv)}, key, ub64(box.ct)); return JSON.parse(td.decode(pt)); }
-const blankVault = () => ({v:1, plan:null, reviews:{}, journal:{}, notes:{}, events:{}, years:{}});
-const normVault = o => ({v:1, plan:o.plan||null, reviews:o.reviews||{}, journal:o.journal||{}, notes:o.notes||{}, events:o.events||{}, years:o.years||{}});
-const VKEYS = ['reviews','journal','notes','events','years'];
+const blankVault = () => ({v:1, plan:null, reviews:{}, journal:{}, notes:{}, events:{}, years:{}, gym:{}, routines:{}});
+const normVault = o => ({v:1, plan:o.plan||null, reviews:o.reviews||{}, journal:o.journal||{}, notes:o.notes||{}, events:o.events||{}, years:o.years||{}, gym:o.gym||{}, routines:o.routines||{}});
+const VKEYS = ['reviews','journal','notes','events','years','gym','routines'];
 const ts = x => x ? (x.updated||x._t||0) : 0;
 function mergeVault(remote, mine){
   const out = normVault(clone(remote)); let push = false, changed = false;
@@ -226,7 +226,12 @@ function queueSync(delay=0){
   clearTimeout(sTimer);
   return new Promise(res=>{ sTimer = setTimeout(()=>{ chain = chain.then(sync).then(res, res); }, delay); });
 }
+let retry = 0; // zápisy bez internetu se odešlou samy po připojení
+const OFF = 'Offline. Zápisy jsou uložené v zařízení a odešlou se po připojení.';
+addEventListener('online', ()=>queueSync(500)); addEventListener('offline', ()=>{ if(tok()) setStatus(OFF, 'warn'); });
 async function sync(){
+  clearTimeout(retry);
+  if(navigator.onLine===false){ setStatus(OFF, 'warn'); return; }
   setStatus('Synchronizuji…');
   try{
     const id = await gistId(); const g = await gh('/gists/'+id); const files = {};
@@ -254,7 +259,8 @@ async function sync(){
     else setStatus('Synchronizováno v '+t.getHours()+':'+pad(t.getMinutes()), 'ok');
   }catch(e){
     if(e.status===404) ls.del(K.gist);
-    setStatus(e.status===401 ? 'Token nefunguje, zkontroluj Nastavení.' : e.name==='OperationError' ? 'Data v gistu nejde rozšifrovat.' : 'Synchronizace se nepovedla, data jsou uložená v prohlížeči.', 'bad');
+    if(!e.status && e.name!=='OperationError') retry = setTimeout(()=>queueSync(0), 60000); // slabý signál: zkusit znovu za minutu
+    setStatus(e.status===401 ? 'Token nefunguje, zkontroluj Nastavení.' : e.name==='OperationError' ? 'Data v gistu nejde rozšifrovat.' : 'Bez spojení. Zápisy jsou uložené v zařízení a odešlou se samy.', 'bad');
   }
 }
 let stLevel = '';
@@ -345,6 +351,7 @@ document.addEventListener('click', e=>{
   const q = e.target.closest('[data-q]'); if(!q) return;
   const k = q.dataset.q; closeOv();
   if(k==='run') mods.treninky.openEd(null, todayS());
+  else if(k==='gym'){ if(!V) askUnlock(); else go('treninky','posilovna'); }
   else if(k==='jr'){ if(mods.denik.setDate) mods.denik.setDate(todayS()); go('denik'); setTimeout(()=>{ const t = $('#view .jt'); t && t.focus(); }, 60); }
   else if(k==='ev'){ if(mods.rok && mods.rok.openEvent) mods.rok.openEvent(null, todayS()); }
   else if(k==='note'){ openOv('#ovQ'); setTimeout(()=>{ const t = $('#ovQ [data-qn]'); t && t.focus(); }, 30); }
@@ -393,6 +400,7 @@ document.addEventListener('visibilitychange', ()=>{
 async function start(){
   addEventListener('hashchange', route);
   if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); // ať prohlížeč data sám nemaže
   await tryRemembered();
   hooks.forEach(f=>{ try{ f(); }catch(e){ console.error(e); } });
   route();
