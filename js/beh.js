@@ -11,7 +11,7 @@ const fmin = m => { m = Math.round(m||0); return m>=60 ? Math.floor(m/60)+' h '+
 const pace = (min,km) => (min>0 && km>0) ? fdur(min/km)+'/km' : '';
 const zsum = r => (r.z||[]).reduce((a,b)=>a+(b||0),0);
 const isDone = r => (r.actualKm>0)||(r.actualMin>0)||zsum(r)>0;
-let week = mon(new Date()), editing = null, tab = '', per = 'mesic', pFrom = '', pTo = '', editShoe = null, rowsSh = [];
+let week = mon(new Date()), editing = null, tab = '', per = OS.ls.get('os_boty_per') || 'mesic', pOff = 0, pFrom = '', pTo = '', editShoe = null, rowsSh = [];
 
 /* ---------- boty ---------- */
 const SHC = ['#ff5b35','#3b6fe0','#1fa463','#8a63e8','#e19b06','#0aa2b4','#d6457a','#6b7280'];
@@ -117,7 +117,8 @@ function head(ri, sNow){
 function range(){
   const t = new Date(), y = t.getFullYear(), m = t.getMonth();
   if(per==='tyden') return [ymd(mon(t)), ymd(addD(mon(t),6)), 'Tento týden'];
-  if(per==='mesic') return [ymd(new Date(y,m,1)), ymd(new Date(y,m+1,0)), OS.MES1[m][0].toUpperCase()+OS.MES1[m].slice(1)+' '+y];
+  if(per==='mesic'){ const d = new Date(y,m+pOff,1), n = OS.MES1[d.getMonth()]; return [ymd(d), ymd(new Date(y,m+pOff+1,0)), n[0].toUpperCase()+n.slice(1)+' '+d.getFullYear()]; }
+  if(per==='p15'){ const s = m + pOff - (t.getDate()<15 ? 1 : 0); return [ymd(new Date(y,s,15)), ymd(new Date(y,s+1,14)), pOff===0 ? 'Aktuální období' : pOff===-1 ? 'Minulé období' : 'Období']; } // 15. patří vždy do nového období, ať se nepočítá dvakrát
   if(per==='d30') return [ymd(addD(t,-29)), ymd(t), 'Posledních 30 dní'];
   if(per==='rok') return [y+'-01-01', y+'-12-31', 'Rok '+y];
   if(per==='vlastni'){ if(!pFrom) pFrom = ymd(addD(t,-90)); if(!pTo) pTo = ymd(t); return [pFrom, pTo, 'Vlastní období']; }
@@ -130,7 +131,7 @@ function renderShoes(v){
   const save = id => { const c = costKm(OS.SH.shoes[id]); return c==null ? null : pt[id].km*c; };
   const saveSum = used.reduce((s,[id])=>s+(save(id)||0),0), noPrice = used.filter(([id])=>save(id)==null).length;
   const missing = [...OS.runs.values()].filter(r=>isDone(r) && (!a || r.date>=a) && (!b || r.date<=b) && !(r.shoes&&r.shoes.length)).sort((x,y)=>y.date.localeCompare(x.date));
-  const PER = [['tyden','Týden'],['mesic','Měsíc'],['d30','30 dní'],['rok','Letos'],['vse','Celkem'],['vlastni','Vlastní']];
+  const PER = [['tyden','Týden'],['mesic','Měsíc'],['p15','Od 15. do 15.'],['d30','30 dní'],['rok','Letos'],['vse','Celkem'],['vlastni','Vlastní']];
   const card = x => { const t = life[x.id], w = wearOf(x, x.since ? shoeTotals(x.since, '')[x.id] : t), ck = costKm(x);
     return '<div class="card shcard"><div class="shtop"><i style="background:'+SHC[x.c||0]+'"></i><h3>'+esc(x.name)+'</h3><button type="button" class="lnk" data-shoe="'+esc(x.id)+'">upravit</button></div>'
       +'<div class="num">'+nf(w.km,0)+' <small>/ '+nf(w.lim,0)+' km</small></div><div class="bar wear '+w.cls+'"><i style="width:'+Math.min(100,w.p*100)+'%"></i></div>'
@@ -142,7 +143,7 @@ function renderShoes(v){
    <div class="rh"><h2>Naběháno v botách</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${OS.strava && OS.strava.gear.length ? '<button type="button" data-gearimp>Načíst boty ze Stravy</button>' : ''}<button class="add" type="button" data-shoe="">+ Přidat boty</button></div></div>
    <div class="per">${PER.map(([k,l])=>'<button type="button" data-per="'+k+'" class="'+(k===per?'on':'')+'">'+l+'</button>').join('')}</div>
    ${per==='vlastni'?'<div class="two prange"><label class="f">Od<input type="date" id="pFrom" value="'+pFrom+'"></label><label class="f">Do<input type="date" id="pTo" value="'+pTo+'"></label></div>':''}
-   <div class="card shtab"><h3>${esc(lbl)}${a&&b?' · '+pd(a).getDate()+'. '+(pd(a).getMonth()+1)+'. – '+pd(b).getDate()+'. '+(pd(b).getMonth()+1)+'. '+pd(b).getFullYear():''}</h3>
+   <div class="card shtab"><div class="shph"><h3>${esc(lbl)}${a&&b?' · '+pd(a).getDate()+'. '+(pd(a).getMonth()+1)+'. – '+pd(b).getDate()+'. '+(pd(b).getMonth()+1)+'. '+pd(b).getFullYear():''}</h3>${per==='p15'||per==='mesic' ? '<div class="ynav"><button type="button" data-poff="-1" aria-label="Předchozí období">‹</button><button type="button" data-poff="1" aria-label="Další období"'+(pOff>=0?' disabled':'')+'>›</button></div>' : ''}</div>
     ${used.length ? '<table><thead><tr><th>Boty</th><th>Běhů</th><th>Čas</th><th>Km</th><th>Odložit</th><th class="shpc">Podíl času</th></tr></thead><tbody>'+used.map(([id,t])=>'<tr><td><span class="shc"><i style="background:'+shoeCol(id)+'"></i>'+esc(shoeName(id))+'</span></td><td>'+t.n+'</td><td>'+fmin(t.min)+'</td><td>'+nf(t.km)+'</td><td>'+(save(id)==null?'<span class="mut">bez ceny</span>':kc(save(id)))+'</td><td class="shpc"><div class="bar"><i style="width:'+(sumMin?t.min/sumMin*100:0)+'%;background:'+shoeCol(id)+'"></i></div><small>'+(sumMin?Math.round(t.min/sumMin*100):0)+' %</small></td></tr>').join('')+'</tbody><tfoot><tr><td>Celkem</td><td>'+used.reduce((s,[,t])=>s+t.n,0)+'</td><td>'+fmin(sumMin)+'</td><td>'+nf(sumKm)+'</td><td>'+kc(saveSum)+'</td><td class="shpc"></td></tr></tfoot></table>'
       +'<div class="save"><span>Na nové boty si za toto období odlož</span><b>'+kc(saveSum)+'</b><small>'+nf(sumKm,1)+' km × cena za km jednotlivých bot'+(noPrice?' · u '+noPrice+' bot chybí cena, nejsou započtené':'')+'</small></div>'
       : '<p class="mut">'+(all.length ? 'V tomto období nemáš u žádného tréninku zapsané boty.' : 'Přidej svoje boty a pak je u každého tréninku vyber. Tady uvidíš, kolik jsi v kterých naběhal.')+'</p>'}
@@ -156,7 +157,8 @@ function renderShoes(v){
 }
 document.addEventListener('click', e=>{
   const bt = e.target.closest('[data-bt]'); if(bt){ tab = bt.dataset.bt; OS.setSub(tab); OS.render(); return; }
-  const pe = e.target.closest('[data-per]'); if(pe){ per = pe.dataset.per; OS.render(); return; }
+  const pe = e.target.closest('[data-per]'); if(pe){ per = pe.dataset.per; pOff = 0; OS.ls.set('os_boty_per', per); OS.render(); return; }
+  const po = e.target.closest('[data-poff]'); if(po){ pOff = Math.min(0, pOff + +po.dataset.poff); OS.render(); return; }
   const sh = e.target.closest('[data-shoe]'); if(sh){ openShoe(sh.dataset.shoe || null); return; }
   if(e.target.closest('[data-gearimp]')){ importGear(); return; }
 });
