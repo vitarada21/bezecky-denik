@@ -84,7 +84,7 @@ function othersIn(a, b){ return [...OS.others.values()].filter(r=>r.date>=a && r
 // posilovna z aplikace + sporty ze Stravy; stejné posilování ze Stravy se neukazuje dvakrát, jen se z něj vezme tep
 function othersHtml(a, b){
   const st = othersIn(a, b), g = OS.gym.inRange(a, b).sort((a,b)=>a.start-b.start), used = new Set();
-  const rows = g.map(w=>{ const m = st.find(r=>r.sport==='WeightTraining' && r.date===w.date && !used.has(r.id)); if(m) used.add(m.id); return [w.date, OS.gym.row(w, m && m.avgHr)]; }).concat(st.filter(r=>!used.has(r.id)).map(r=>[r.date, otherRow(r)])).sort((x,y)=>x[0].localeCompare(y[0]));
+  const rows = g.map(w=>{ const m = st.find(r=>r.sport==='WeightTraining' && r.date===w.date && !used.has(r.id)); if(m) used.add(m.id); return [w.date, OS.gym.row(w, m && m.avgHr)]; }).concat(st.filter(r=>!used.has(r.id)).map(r=>[r.date, otherRow(r)])).sort((x,y)=>x[0].localeCompare(y[0])).reverse(); // nejnovější nahoře
   return rows.length ? '<div class="oth"><h3>Další sporty</h3>'+rows.map(x=>x[1]).join('')+'</div>' : '';
 }
 function otherRow(r){
@@ -181,7 +181,7 @@ function render(v, sub){
   <section class="wk wrap">
    <div class="nav"><h2>${(cur?'Tento týden · ':'')+wkLabel(week)}</h2><button id="prev" type="button" aria-label="Předchozí týden">‹</button><button id="today" type="button">Dnes</button><button id="next" type="button" aria-label="Další týden">›</button></div>
    <div class="runs"><div class="rh"><h2>Tréninky týdne</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="add" id="addBtn" type="button">+ Přidat trénink</button></div></div>
-   <div id="runList">${list.length ? list.map(r=>runRow(r)).join('') : '<div class="empty">V tomto týdnu zatím nejsou žádné tréninky. Přidej je z plánu Kiprun Pacer nebo ze Stravy.</div>'}</div>
+   <div id="runList">${list.length ? [...list].reverse().map(r=>runRow(r)).join('') : '<div class="empty">V tomto týdnu zatím nejsou žádné tréninky. Přidej je z plánu Kiprun Pacer nebo ze Stravy.</div>'}</div>
    ${othersHtml(ymd(week), ymd(addD(week,6)))}</div>
    <h2 class="sh">Vyhodnocení týdne</h2>
    <div class="grid">
