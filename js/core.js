@@ -119,9 +119,12 @@ async function lockNow(){ // uloží rozepsané, zkusí odeslat do gistu a pak z
    Passkey v zařízení vydá při každém ověření stejný tajný kód. Z něj se odvodí klíč, kterým je
    na tomto zařízení zašifrovaný klíč k trezoru. Bez ověření obličejem nebo prstem ho nikdo nerozbalí. */
 const bioRec = () => { try{ return JSON.parse(ls.get(BIO)||'null'); }catch(e){ return null; } };
-let bioOk = null, bioPending = null;
+/* iPhone často vydá tajný kód až při druhém ověření. Rozdělané zapnutí (jen id passkey a sůl, nic tajného) se proto pamatuje i po zavření aplikace. */
+const BIOP = 'os_bio_p';
+const pend = () => { try{ return JSON.parse(ls.get(BIOP)||'null'); }catch(e){ return null; } };
+let bioOk = null;
 async function bioAvailable(){
-  if(bioOk !== null) return bioOk;
+  if(bioOk) return true;
   try{ bioOk = !!(window.isSecureContext && window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }catch(e){ bioOk = false; }
   return bioOk;
 }
@@ -135,33 +138,47 @@ async function bioStore(id, ps, prf){
   const wk = await bioWrapKey(prf, ps), iv = crypto.getRandomValues(new Uint8Array(12));
   const raw = new Uint8Array(await crypto.subtle.exportKey('raw', KEY));
   const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, wk, raw));
-  ls.set(BIO, JSON.stringify({id:b64(id), ps:b64(ps), salt:SALT, iv:b64(iv), ct:b64(ct)}));
+  if(!ls.set(BIO, JSON.stringify({id:b64(id), ps:b64(ps), salt:SALT, iv:b64(iv), ct:b64(ct)})) || !bioRec()) throw new Error('nestore');
+  ls.del(BIOP);
 }
 async function bioEnroll(){ // 'ok' = hotovo, 'step2' = zařízení chce ještě jedno ověření
   if(!KEY) throw new Error('locked');
-  if(bioPending){ const {id, ps} = bioPending; const prf = await bioGet(id, ps); await bioStore(id, ps, prf); bioPending = null; return 'ok'; }
+  const p = pend();
+  if(p){ try{ const id = ub64(p.id), ps = ub64(p.ps); await bioStore(id, ps, await bioGet(id, ps)); return 'ok'; }catch(e){ if(e.message==='noprf') ls.del(BIOP); throw e; } }
   const ps = crypto.getRandomValues(new Uint8Array(32));
   const c = await navigator.credentials.create({publicKey:{rp:{name:'Můj OS'}, user:{id:crypto.getRandomValues(new Uint8Array(16)), name:'Můj OS', displayName:'Můj OS'}, challenge:crypto.getRandomValues(new Uint8Array(32)),
     pubKeyCredParams:[{type:'public-key', alg:-7},{type:'public-key', alg:-257}], authenticatorSelection:{authenticatorAttachment:'platform', userVerification:'required', residentKey:'preferred'}, timeout:60000, attestation:'none', extensions:{prf:{eval:{first:ps}}}}});
   const ext = c.getClientExtensionResults().prf || {}, id = new Uint8Array(c.rawId);
   if(ext.results && ext.results.first){ await bioStore(id, ps, new Uint8Array(ext.results.first)); return 'ok'; }
   if(ext.enabled === false) throw new Error('noprf');
-  bioPending = {id, ps}; return 'step2';
+  ls.set(BIOP, JSON.stringify({id:b64(id), ps:b64(ps)}));
+  try{ await bioStore(id, ps, await bioGet(id, ps)); return 'ok'; } // druhé ověření hned, když ho prohlížeč pustí bez dalšího klepnutí
+  catch(e){ if(e.message==='noprf'){ ls.del(BIOP); throw e; } return 'step2'; }
 }
 async function bioUnlock(){
   const r = bioRec(), box = localBox(); if(!r) throw new Error('nobio');
   if(!box || box.salt !== r.salt){ ls.del(BIO); throw new Error('stale'); }
   const prf = await bioGet(ub64(r.id), ub64(r.ps)), wk = await bioWrapKey(prf, ub64(r.ps));
-  const raw = new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:ub64(r.iv)}, wk, ub64(r.ct)));
+  let raw; try{ raw = new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM', iv:ub64(r.iv)}, wk, ub64(r.ct))); }
+  catch(e){ ls.set(BIOP, JSON.stringify({id:r.id, ps:r.ps})); ls.del(BIO); throw new Error('znovu'); } // zařízení vydalo jiný kód: po zadání hesla se zapnutí dokončí znovu
   const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', true, ['encrypt','decrypt']);
   V = normVault(await unseal(key, box)); KEY = key; SALT = box.salt; mismatch = false;
   await startSession(); onVault(); queueSync(200);
 }
-const bioErr = x => x && x.name==='NotAllowedError' ? 'Ověření bylo zrušené nebo vypršelo.' : x && x.message==='noprf' ? 'Toto zařízení neumí z passkey odvodit klíč. Na iPhonu je potřeba iOS 18.4 nebo novější, jinak zůstává heslo.' : x && x.message==='stale' ? 'Face ID / otisk je potřeba zapnout znovu, zatím zadej heslo.' : 'Nepovedlo se, zkus to znovu nebo použij heslo.';
+const bioErr = x => x && x.name==='NotAllowedError' ? 'Ověření bylo zrušené nebo vypršelo.' : x && x.message==='noprf' ? 'Toto zařízení neumí z passkey odvodit klíč. Na iPhonu je potřeba iOS 18.4 nebo novější, jinak zůstává heslo.' : x && x.message==='nestore' ? 'Prohlížeč nedovolil nastavení uložit. Nemáš zapnuté anonymní prohlížení?' : x && x.message==='znovu' ? 'Face ID je potřeba ještě jednou potvrdit. Zadej heslo a pak ho dokončíš.' : x && x.message==='stale' ? 'Face ID / otisk je potřeba zapnout znovu, zatím zadej heslo.' : 'Nepovedlo se, zkus to znovu nebo použij heslo.';
 async function enrollFlow(){ // spouští se kliknutím (prohlížeč to vyžaduje)
-  try{ const r = await bioEnroll(); if(r==='ok'){ toast('Hotovo. Příště odemkneš Face ID nebo otiskem prstu.'); syncInfo(); } else { toast('Ještě jedno ověření a je hotovo.', ()=>enrollFlow(), 'Ověřit'); syncInfo(); } }
-  catch(x){ toast(bioErr(x)); }
+  try{ const r = await bioEnroll(); if(r==='ok'){ toast('Hotovo. Příště odemkneš Face ID nebo otiskem prstu.'); syncInfo(); } else { syncInfo(); bioAsk(); } }
+  catch(x){ syncInfo(); if(pend()) bioAsk(bioErr(x)); else toast(bioErr(x)); }
 }
+function bioAsk(err){ // okno zůstane, dokud si nevybereš (dřív jen lišta, která za 6 s zmizela)
+  const p = !!pend(); closeOv();
+  $('#fTitle').textContent = p ? 'Ještě jednou potvrď Face ID' : 'Odemykat přes Face ID nebo otisk?';
+  $('#fText').textContent = p ? 'Zbývá poslední krok. Bez něj by aplikace příště zase chtěla heslo.' : 'Příště aplikaci odemkneš bez psaní hesla. Heslo bude fungovat dál.';
+  $('#fGo').textContent = p ? 'Dokončit' : 'Zapnout'; $('#fErr').textContent = err||''; openOv('#ovF');
+}
+async function bioOffer(){ if(!V || bioRec() || !(await bioAvailable())) return false; if(!pend() && ls.get('os_bio_ne')) return false; bioAsk(); return true; }
+$('#fGo').addEventListener('click', ()=>{ closeOv(); enrollFlow(); });
+$('#fNo').addEventListener('click', ()=>{ ls.set('os_bio_ne','1'); ls.del(BIOP); closeOv(); syncInfo(); toast('Dobře, zůstává heslo. Face ID zapneš kdykoli v Nastavení.'); });
 
 /* ---------- zamčená aplikace ---------- */
 const appLocked = () => !V && !!(localBox() || remoteBox);
@@ -175,7 +192,7 @@ function updateLock(){
     $('#view').innerHTML = ''; document.body.style.overflow = ''; const a = document.activeElement; if(a && a.blur && a.id!=='lsPw') a.blur();
     $('#lsPw').value = ''; $('#lsErr').textContent = ''; scrollTo(0,0);
   }
-  if(L){ const has = !!bioRec(); $('#lsBio').hidden = !has; $('#lsText').textContent = has ? 'Odemkni Face ID nebo otiskem prstu, případně heslem.' : localBox() ? 'Zadej heslo.' : 'Data z gistu jsou zašifrovaná. Zadej své heslo.'; }
+  if(L){ const has = !!bioRec(); $('#lsBio').hidden = !has; $('#lsText').textContent = has ? 'Odemkni Face ID nebo otiskem prstu, případně heslem.' : pend() && localBox() ? 'Zadej heslo. Potom ještě jednou potvrdíš Face ID a příště už heslo nebude potřeba.' : localBox() ? 'Zadej heslo.' : 'Data z gistu jsou zašifrovaná. Zadej své heslo.'; }
   wasLocked = L; return L;
 }
 $('#lsF').addEventListener('submit', async e=>{
@@ -183,7 +200,7 @@ $('#lsF').addEventListener('submit', async e=>{
   if(!pw){ err.textContent = 'Zadej heslo.'; return; }
   b.disabled = true; err.textContent = ''; b.textContent = 'Odemykám…';
   try{ await unlock(pw); $('#lsPw').value = '';
-    if(!bioRec() && await bioAvailable()) toast('Odemykat příště Face ID nebo otiskem prstu?', ()=>enrollFlow(), 'Zapnout');
+    bioOffer();
   }catch(x){ err.textContent = x.message==='nobox' ? 'Nenašel jsem žádná šifrovaná data.' : 'Špatné heslo.'; }
   b.disabled = false; b.textContent = 'Odemknout heslem';
 });
@@ -322,8 +339,7 @@ $('#uf').addEventListener('submit', async e=>{
     else if(uMode==='remote') await adoptRemote(pw);
     else await unlock(pw);
     closeOv(); const created = uMode==='create';
-    if(created && await bioAvailable()) toast('Heslo nastaveno. Odemykat Face ID nebo otiskem prstu?', ()=>enrollFlow(), 'Zapnout');
-    else toast(created ? 'Heslo nastaveno, data jsou šifrovaná.' : 'Odemčeno.');
+    if(!(created && await bioOffer())) toast(created ? 'Heslo nastaveno, data jsou šifrovaná.' : 'Odemčeno.');
   }catch(x){ err.textContent = x.message==='nobox' ? 'Nenašel jsem žádná šifrovaná data.' : 'Špatné heslo.'; }
   $('#uGo').disabled = false; $('#uGo').textContent = t0;
 });
@@ -337,7 +353,7 @@ function syncInfo(){
   $('#vLock').disabled = !V;
   const bb = $('#vBio'), bi = $('#vBioInfo'), has = !!bioRec();
   bb.hidden = bioOk === false && !has; bb.disabled = !V && !has;
-  bb.textContent = has ? 'Vypnout Face ID / otisk' : bioPending ? 'Dokončit: ověřit ještě jednou' : 'Zapnout Face ID / otisk';
+  bb.textContent = has ? 'Vypnout Face ID / otisk' : pend() ? 'Dokončit zapnutí Face ID' : 'Zapnout Face ID / otisk';
   bi.textContent = has ? 'Na tomto zařízení odemykáš Face ID nebo otiskem prstu. Heslo funguje vždy taky.' : bioOk === false ? 'Tento prohlížeč odemykání Face ID ani otiskem nepodporuje, odemykáš heslem.' : V ? 'Rychlé odemykání bez psaní hesla. Nastavuje se zvlášť na každém zařízení.' : 'Zapnout jde po odemknutí.';
 }
 function openSettings(){ bioAvailable().then(()=>{ if($('#ovS').classList.contains('on')) syncInfo(); }); $('#sTok').value = ''; $('#sErr').textContent = ''; $('#impMsg').textContent = ''; syncInfo(); const t = ls.get('os_theme')||''; $$('#themePick input').forEach(i=>i.checked = i.value===t); setHooks.forEach(f=>f()); openOv('#ovS'); }
@@ -368,7 +384,7 @@ $('#sf').addEventListener('submit', async e=>{
 $('#sOff').addEventListener('click', ()=>{ ls.del(K.tok); ls.del(K.gist); setStatus('Odpojeno, data zůstávají v prohlížeči i v gistu.', 'warn'); syncInfo(); });
 $('#sNow').addEventListener('click', async ()=>{ await queueSync(); syncInfo(); });
 $('#vLock').addEventListener('click', ()=>{ closeOv(); lockNow(); });
-$('#vBio').addEventListener('click', ()=>{ if(bioRec()){ ls.del(BIO); bioPending = null; syncInfo(); toast('Face ID / otisk vypnuto, odemykáš heslem.'); } else enrollFlow(); });
+$('#vBio').addEventListener('click', ()=>{ if(bioRec()){ ls.del(BIO); ls.del(BIOP); ls.set('os_bio_ne','1'); syncInfo(); toast('Face ID / otisk vypnuto, odemykáš heslem.'); } else enrollFlow(); });
 $('#expRuns').addEventListener('click', ()=>download('treninky-'+todayS()+'.json', JSON.stringify({...D, shoes:SH.shoes},null,1)));
 $('#expAll').addEventListener('click', ()=>{ if(!V){ $('#impMsg').textContent = 'Nejdřív odemkni deník, poznámky a plán.'; return; } download('muj-os-zaloha-'+todayS()+'.json', JSON.stringify({format:'muj-os', exported:new Date().toISOString(), runs:D, shoes:SH.shoes, vault:V},null,1)); });
 $('#impFile').addEventListener('change', async e=>{
