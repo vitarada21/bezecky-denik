@@ -108,7 +108,7 @@ document.addEventListener('click', e=>{
   if(e.target.closest('[data-newev]')){ openEvent(null, year===new Date().getFullYear() ? todayS() : year+'-01-01'); return; }
   const ee = e.target.closest('[data-ev]'); if(ee){ openEvent(ee.dataset.ev); return; }
   const de = e.target.closest('[data-dayact]'); if(de){ const a = de.dataset.dayact, d = de.dataset.d; OS.closeOv();
-    if(a==='run') OS.beh.openEd(null, d); else if(a==='ev') openEvent(null, d); else if(a==='jr'){ OS.denik.setDate(d); OS.go('denik'); } return; }
+    if(a==='run') OS.beh.openEd(null, d); else if(a==='ev') openEvent(null, d); else if(a==='jr'){ OS.denik.openDay(d); } return; }
   const d = e.target.closest('.bd[data-day]'); if(d){ openDay(d.dataset.day); }
 });
 

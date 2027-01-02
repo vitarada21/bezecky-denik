@@ -368,7 +368,7 @@ document.addEventListener('click', e=>{
   const k = q.dataset.q; closeOv();
   if(k==='run') mods.treninky.openEd(null, todayS());
   else if(k==='gym'){ if(!V) askUnlock(); else go('treninky','posilovna'); }
-  else if(k==='jr'){ if(mods.denik.setDate) mods.denik.setDate(todayS()); go('denik'); setTimeout(()=>{ const t = $('#view .jt'); t && t.focus(); }, 60); }
+  else if(k==='jr'){ if(!V){ askUnlock(); return; } mods.denik.openDay(todayS()); setTimeout(()=>{ const t = $('#view .jt'); t && t.focus(); }, 60); }
   else if(k==='ev'){ if(mods.rok && mods.rok.openEvent) mods.rok.openEvent(null, todayS()); }
   else if(k==='note'){ openOv('#ovQ'); setTimeout(()=>{ const t = $('#ovQ [data-qn]'); t && t.focus(); }, 30); }
 });

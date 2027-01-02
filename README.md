@@ -9,7 +9,7 @@ Osobní systém v prohlížeči: tréninky, plán roku, deník, poznámky a cel�
   Ke každému tréninku vybereš boty (i víc párů s minutami v každém). Záložka Boty ukáže, kolik jsi v kterých naběhal za týden, měsíc, období od 15. do 15., rok nebo vlastní období, a hlídá životnost bot. U bot zadáš cenu a předpokládaný nájezd, aplikace spočítá cenu za kilometr a za zvolené období, kolik si odložit na nové boty. Seznam bot je v gistu v souboru `boty.json`.
 - **Posilovna** (Tréninky → Posilovna) – jednoduchý zápis posilování: cviky, série, kg a opakování, vedle toho čísla z minula, pauza mezi sériemi, rutiny, rekordy a vývoj u každého cviku. Data jsou v šifrované části.
 - **Plán** – plánovač roku 2027: průvodce v 8 krocích, přehled cílů, revize a souhrn k tisku. Cíl může brát pokrok automaticky z dat (km za týden, tréninky za týden, km za rok, zápisy v deníku). Týdenní revize ukazuje i týden v systému: tréninky, deník a poznámky k roztřídění.
-- **Deník** – na každý den jedna otázka (366 otázek, každý měsíc má své téma; otázku jde pro daný den skrýt tlačítkem Psát bez otázky), volný text a energie 1–10. Přejetím prstem se přepíná mezi dny, režim psaní skryje vše ostatní.
+- **Deník** – úvodní stránka s dnešní otázkou, týdnem, vzpomínkou a posledními zápisy; na každý den jedna otázka (366 otázek, každý měsíc má své téma; otázku jde pro daný den skrýt tlačítkem Psát bez otázky), volný text a energie 1–10. Přejetím prstem se přepíná mezi dny, režim psaní skryje vše ostatní.
 - **Poznámky** – rychlý zápis odkudkoli (tlačítko +), štítky, vyhledávání, propojení s oblastmi a cíli, formátování a odkazy mezi poznámkami: `[[Název poznámky]]`. U každé poznámky vidíš, které poznámky na ni odkazují.
 - **Rok** – velký kalendář: celý rok na jedné obrazovce, 12 řádků po 31 dnech, s událostmi (závody, dovolené, práce, rodina…), naběhanými km, zápisy v deníku a čtvrtletními revizemi. Nahoře „velká věc roku“. Dál mapa roku (heatmapa běhu a deníku) a rok v číslech.
 
@@ -72,6 +72,10 @@ Místo webového rozhraní jde použít i `npx wrangler deploy` ve složce `stra
 
 V Nastavení stáhneš zvlášť tréninky nebo celý systém jako JSON (celá záloha je nešifrovaná). Nahrát jde i záloha z původního Běžeckého deníku a záloha z aplikace Plán roku 2027 v Claude.
 
+## Export deníku
+
+Na úvodní stránce Deníku je pod kalendářem Exportovat deník: datum jako nadpis a pod ním zápis, za zvolené období. Jde zkopírovat, stáhnout jako Word nebo jako text. Stažený soubor není šifrovaný.
+
 ## Na plochu telefonu
 
 V Safari zvol Sdílet → Přidat na plochu, v Chromu ⋮ → Přidat na plochu. Aplikace se pak otevírá jako samostatná appka.
@@ -82,4 +86,4 @@ Původní Běžecký deník je dál na adrese `stary.html` a používá stejná 
 
 ## Struktura
 
-Statická stránka bez serveru: `index.html`, styly v `css/app.css`, moduly v `js/` (`core.js` ukládání, šifrování, synchronizace a navigace; `beh.js`, `posilovna.js`, `plan.js`, `denik.js`, `poznamky.js`, `dnes.js`, `rok.js`, `strava.js`, `workout.js`; `otazky.js` otázky do deníku) offline režim v `sw.js` a Strava server ve `strava/`.
+Statická stránka bez serveru: `index.html`, styly v `css/app.css`, moduly v `js/` (`core.js` ukládání, šifrování, synchronizace a navigace; `beh.js`, `posilovna.js`, `plan.js`, `denik.js`, `export.js`, `poznamky.js`, `dnes.js`, `rok.js`, `strava.js`, `workout.js`; `otazky.js` otázky do deníku) offline režim v `sw.js` a Strava server ve `strava/`.

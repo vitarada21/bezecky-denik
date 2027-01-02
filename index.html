@@ -181,6 +181,21 @@
   </form>
 </div>
 
+<!-- export deníku -->
+<div class="ov" id="ovX" role="dialog" aria-modal="true" aria-labelledby="xTitle">
+  <form class="sheet" id="xf" novalidate style="max-width:480px">
+    <h2 id="xTitle">Export deníku</h2>
+    <p class="mut">Datum jako nadpis a pod ním zápis z toho dne, od nejstaršího.</p>
+    <div class="per" id="xPer"><button type="button" data-xp="mesic">Tento měsíc</button><button type="button" data-xp="minuly">Minulý měsíc</button><button type="button" data-xp="rok">Letos</button><button type="button" data-xp="vse">Vše</button></div>
+    <div class="two"><label class="f">Od<input type="date" id="xFrom"></label><label class="f">Do<input type="date" id="xTo"></label></div>
+    <label class="chk"><input type="checkbox" id="xQ"> Přidat i otázku dne</label>
+    <p class="hint" id="xInfo" role="status"></p>
+    <div class="acts"><button type="button" class="pri" data-xo="copy">Zkopírovat</button><button type="button" data-xo="docx">Stáhnout Word</button><button type="button" data-xo="txt">Stáhnout text</button></div>
+    <p class="hint">Stažený soubor není zašifrovaný. Až ho vložíš, smaž ho.</p>
+    <div class="acts"><button type="button" data-close>Zavřít</button></div>
+  </form>
+</div>
+
 <!-- Face ID -->
 <div class="ov" id="ovF" role="dialog" aria-modal="true" aria-labelledby="fTitle">
   <div class="sheet" style="max-width:440px">
@@ -239,6 +254,7 @@
 <script src="js/posilovna.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/denik.js"></script>
+<script src="js/export.js"></script>
 <script src="js/poznamky.js"></script>
 <script src="js/dnes.js"></script>
 <script src="js/rok.js"></script>
