@@ -650,3 +650,7 @@ body:not(.unl) .lockb{display:none}
 @media(max-width:600px){.gex{padding:12px}.gsr{grid-template-columns:32px minmax(0,1fr) 64px 64px 46px;gap:6px}.sub{max-width:100%;overflow-x:auto}}
 
 .shph{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}.shph h3{margin:0}
+
+/* deník bez otázky */
+.jqw{margin-bottom:14px}.jqw .q,.dk .jqw .q{margin-bottom:6px}
+.jfree{font-size:13.5px;color:var(--mut);min-height:32px}

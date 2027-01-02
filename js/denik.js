@@ -8,12 +8,15 @@ const words = t => (String(t||'').trim().match(/\S+/g)||[]).length;
 const question = d => window.otazkaDne(pd(d));
 const wtxt = n => n===1 ? '1 slovo' : n>=2&&n<=4 ? n+' slova' : n+' slov';
 
+// „Psát bez otázky“ platí pro daný den (entry.free), otázka zůstává uložená a jde vrátit
+const PH = {q:'Piš, co tě napadá. Otázky se držet nemusíš.', free:'Piš, co tě napadá…'};
+const qHtml = d => { const e = entry(d), free = !!(e && e.free); return (free ? '' : '<p class="q">'+esc((e && e.q) || question(d))+'</p>')+'<button type="button" class="lnk jfree" data-jfree="'+d+'">'+(free ? 'Ukázat otázku dne' : 'Psát bez otázky')+'</button>'; };
 function editor(d, compact){
-  const e = entry(d), q = (e && e.q) || question(d), t = e ? e.text||'' : '', en = e && e.energy;
-  return `<p class="q">${esc(q)}</p><textarea class="jt" data-jd="${d}" placeholder="Piš, co tě napadá. Otázky se držet nemusíš." aria-label="Zápis do deníku">${esc(t)}</textarea>
+  const e = entry(d), t = e ? e.text||'' : '', en = e && e.energy;
+  return `<div class="jqw${e&&e.free?' free':''}" data-jqw="${d}">${qHtml(d)}</div><textarea class="jt" data-jd="${d}" placeholder="${e&&e.free?PH.free:PH.q}" aria-label="Zápis do deníku">${esc(t)}</textarea>
   <div class="jmeta"><span data-jw="${d}">${wtxt(words(t))}</span><span class="energy" role="group" aria-label="Energie dnes">Energie ${[1,2,3,4,5,6,7,8,9,10].map(n=>'<button type="button" data-je="'+d+'" data-v="'+n+'" class="'+(en===n?'on':'')+'" aria-pressed="'+(en===n)+'">'+n+'</button>').join('')}</span><span data-js="${d}">${e&&e.updated?'Uloženo':''}</span></div>`;
 }
-function upd(d, patch){ const old = entry(d) || {}; OS.V.journal[d] = {q:old.q||question(d), text:old.text||'', energy:old.energy||null, ...patch, updated:Date.now()}; OS.vaultChanged(); }
+function upd(d, patch){ const old = entry(d) || {}; OS.V.journal[d] = {q:old.q||question(d), text:old.text||'', energy:old.energy||null, ...(old.free?{free:true}:{}), ...patch, updated:Date.now()}; OS.vaultChanged(); }
 document.addEventListener('input', e=>{
   const t = e.target.closest('[data-jd]'); if(!t || !OS.V) return;
   const d = t.dataset.jd; upd(d, {text:t.value});
@@ -21,6 +24,13 @@ document.addEventListener('input', e=>{
   document.querySelectorAll('[data-js="'+d+'"]').forEach(x=>x.textContent = 'Uloženo');
   document.querySelectorAll('[data-jd="'+d+'"]').forEach(x=>{ if(x!==t) x.value = t.value; });
   const c = document.querySelector('.cg button[data-cd="'+d+'"]'); if(c) c.classList.toggle('has', !!t.value.trim());
+});
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-jfree]'); if(!b || !OS.V) return;
+  const d = b.dataset.jfree, free = !(entry(d)||{}).free, box = b.closest('.jqw'); upd(d, {free});
+  document.querySelectorAll('[data-jqw="'+d+'"]').forEach(x=>{ x.classList.toggle('free', free); x.innerHTML = qHtml(d); });
+  document.querySelectorAll('[data-jd="'+d+'"]').forEach(x=>x.placeholder = free ? PH.free : PH.q);
+  const t = box && box.parentElement.querySelector('.jt'); if(t && free) t.focus();
 });
 document.addEventListener('click', e=>{
   const b = e.target.closest('[data-je]'); if(!b || !OS.V) return;
@@ -42,7 +52,7 @@ const countIn = (y,mo) => Object.entries(OS.V.journal).filter(([d,e])=>e.text&&e
 function streak(){ let n = 0, d = new Date(); if(!((entry(ymd(d))||{}).text||'').trim()) d = addD(d,-1); while(((entry(ymd(d))||{}).text||'').trim()){ n++; d = addD(d,-1); } return n; }
 function hits(){
   if(!query.trim()) return '';
-  const f = fold(query); const r = Object.entries(OS.V.journal).filter(([d,e])=>e.text && fold(e.text+' '+e.q).includes(f)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,30);
+  const f = fold(query); const r = Object.entries(OS.V.journal).filter(([d,e])=>e.text && fold(e.text+' '+(e.free?'':e.q)).includes(f)).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,30);
   return '<ul class="hits">'+(r.length ? r.map(([d,e])=>{ const i = fold(e.text).indexOf(f), s = Math.max(0,i-40); return '<li><button type="button" data-cd="'+d+'"><b>'+esc(longDate(pd(d)))+'</b>'+esc((s?'…':'')+e.text.slice(s, s+140))+'</button></li>'; }).join('') : '<li class="mut" style="padding:8px 0">Nic nenalezeno.</li>')+'</ul>';
 }
 
@@ -54,7 +64,7 @@ function render(v){
   const ago = ymd(new Date(dd.getFullYear()-1, dd.getMonth(), dd.getDate())), pe = entry(ago);
   const total = Object.values(OS.V.journal).filter(e=>e.text&&e.text.trim()).length;
   v.innerHTML = head(`<div class="stats"><div class="stat"><span>V řadě</span><b>${streak()} <small>dní</small></b></div><div class="stat"><span>Zápisů celkem</span><b>${total}</b></div><button type="button" class="pri" data-focus style="align-self:center">Psát na celou obrazovku</button></div>`)+`
-  <div class="wrap dk"><div><div class="paper" id="jpaper">${editor(date)}</div>${pe&&pe.text&&pe.text.trim()?`<div class="prev"><h3>Tento den před rokem</h3><p class="mut" style="margin:0;font-size:14px;font-family:var(--sans)">${esc(pe.q||'')}</p><p>${esc(pe.text)}</p></div>`:''}</div>
+  <div class="wrap dk"><div><div class="paper" id="jpaper">${editor(date)}</div>${pe&&pe.text&&pe.text.trim()?`<div class="prev"><h3>Tento den před rokem</h3>${pe.free?'':'<p class="mut" style="margin:0;font-size:14px;font-family:var(--sans)">'+esc(pe.q||'')+'</p>'}<p>${esc(pe.text)}</p></div>`:''}</div>
   <aside>${cal()}<div class="srch"><label class="f">Hledat v deníku<input class="inp" type="search" id="jq" value="${esc(query)}" placeholder="slovo nebo jméno"></label><div id="jhits">${hits()}</div></div></aside></div>`;
   const q = v.querySelector('#jq'); q.oninput = ()=>{ query = q.value; v.querySelector('#jhits').innerHTML = hits(); };
 }
